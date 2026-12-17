@@ -8,6 +8,15 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- **Style profiles** (183 tools): `get_style_profile` reads `snes_classic`, `snes_premium` and
+  `hd2d` as production budgets (canvas, colours, ramps, outline, frames, palette depth,
+  lighting), and `validate_sprite_against_style` judges a sprite against one. Every figure
+  is tagged `hardware`, `reference` or `convention`, so the project's own habits are never
+  passed off as a studio's process.
+- `pgf_generate_clip` takes `hair_style`, `expression` and the six colours the views take.
+  Before, a clip was always drawn in the default scout palette and did not match the
+  character it animated.
+
 - **Ported from upstream `main` (up to `be0665e`), without merging it.** Aseprite Studio,
   the showcase work and the CI changes were left out.
   - `layer` accepts a stack-path address such as `#2` or `#3/1`, and `get_sprite_info` gives
@@ -40,6 +49,13 @@ All notable changes to this project are documented here. The format is based on
 - **Aseprite is started without `ANTHROPIC_*` environment variables** (ported from upstream).
 
 ### Fixed
+
+- **PGF walk and idle were mostly the same frame.** A walk had four distinct poses in eight
+  frames, lifted the most forward foot (a march in place), waddled sideways from the front
+  and back, and left the arms on the hips; an idle moved only the head. A walk is now eight
+  distinct poses in every view, the planted foot slides back while the free foot swings
+  through, and an idle breathes and blinks. The native review judges the blink against the
+  expression it drew rather than the character's own.
 
 - Ported from upstream:
   - `rotate_sprite` with 270 did nothing and reported success.

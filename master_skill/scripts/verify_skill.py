@@ -22,7 +22,7 @@ REQUIRED = {
     "references/portfolio-consistency.md", "references/engine-routing.md",
     "references/unity-6-export.md", "references/unity-pixel-lighting.md",
     "references/unity-tilemap-animation.md", "references/cross-engine-parity.md",
-    "references/unity-research-audit.md",
+    "references/unity-research-audit.md", "references/style-profiles.md", "references/pgf-workflow.md",
     "scripts/validate_assets.py", "scripts/verify_skill.py", "scripts/audit_malloy_checkout.py",
     "scripts/audit_unity_project.py", "scripts/requirements.txt",
     "templates/art-brief.json", "templates/asset-manifest.json", "templates/review-report.json",

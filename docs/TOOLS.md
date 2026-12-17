@@ -1,6 +1,6 @@
 # Aseprite MCP Tool Reference
 
-Auto-generated from the live tool registry by `scripts/gen_tool_docs.py`. **181 tools.**
+Auto-generated from the live tool registry by `scripts/gen_tool_docs.py`. **183 tools.**
 
 Colours accept `#RRGGBB`, `#RRGGBBAA`, `r,g,b`, `r,g,b,a`, `index:N`, or a name (black, white, red, green, blue, yellow, cyan, magenta, transparent, …). Frames are 1-based; palette indices are 0-based. Relative paths resolve inside the workspace.
 
@@ -33,6 +33,7 @@ Colours accept `#RRGGBB`, `#RRGGBBAA`, `r,g,b`, `r,g,b,a`, `index:N`, or a name 
 - [Batch operations](#batch-operations) (1)
 - [PGF procedural worlds, characters, NPCs, monsters & SFX](#pgf-procedural-worlds-characters-npcs-monsters--sfx) (9)
 - [MasterSkill v4.0 guidance & manifest QA](#masterskill-v40-guidance--manifest-qa) (2)
+- [Style profiles (SNES classic, SNES premium, HD-2D) and validation](#style-profiles-snes-classic-snes-premium-hd-2d-and-validation) (2)
 - [Aseprite official API, CLI batch & native commands](#aseprite-official-api-cli-batch--native-commands) (4)
 - [GUI companion mode](#gui-companion-mode) (2)
 - [Health & self-test](#health--self-test) (1)
@@ -4852,6 +4853,12 @@ Generate all 4 directional views (right, left, front, back) for a character/NPC.
 
 Generate an animated PGF motion clip (idle, walk, pulse) with tags and layered .aseprite.
 
+The look parameters (`role`, `hair_style`, `expression` and the six colours) are the same
+as `pgf_generate_character_views` and **default to the same values**: pass the ones you
+gave the views, or the clip comes out in the default scout palette and does not match
+them. A walk is 8 distinct poses (contact, down, passing, up on each leg) and an idle
+is 8 poses with a blink; `ticks_per_frame` sets the pace (6 ticks is 100 ms).
+
 | Parameter | Type | Required | Default |
 | --- | --- | --- | --- |
 | `output_prefix` | string | yes |  |
@@ -4861,6 +4868,14 @@ Generate an animated PGF motion clip (idle, walk, pulse) with tags and layered .
 | `view` | string | no | right |
 | `role` | string | no | scout |
 | `ticks_per_frame` | integer | no | 6 |
+| `hair_style` | string | no | swept |
+| `expression` | string | no | neutral |
+| `skin` | string | no | #d39770 |
+| `hair` | string | no | #65403f |
+| `cloth` | string | no | #3e7775 |
+| `trousers` | string | no | #494558 |
+| `leather` | string | no | #86573d |
+| `accent` | string | no | #d4a265 |
 | `materialize_aseprite` | boolean | no | True |
 | `overwrite` | boolean | no | False |
 
@@ -4970,6 +4985,58 @@ Run MasterSkill's static technical validator on an asset manifest JSON inside th
 | Parameter | Type | Required | Default |
 | --- | --- | --- | --- |
 | `manifest_path` | string | yes |  |
+
+
+## Style profiles (SNES classic, SNES premium, HD-2D) and validation
+
+### `get_style_profile`
+
+List the style profiles, or read one in full (pure; no Aseprite).
+
+Profiles turn a target look into budgets you can plan against before drawing:
+`snes_classic` (16x24-32x48 field sprites, 16 colours, hardware-accurate),
+`snes_premium` (32x48-64x64 hero or boss, 32 colours, 4-7 ramps, 8-frame walk) and
+`hd2d` (flat pixel sprite lit by the engine, 48x64-96x128, normal and emission
+companion maps). Each figure in a profile's `basis` is tagged `hardware`, `reference`
+(read off shipped games by public write-ups) or `convention` (this project's own
+budget): none of them claims to reproduce a studio's internal process.
+
+Args:
+    profile: A profile id. Omit it to list all of them.
+
+Returns `{ok, profiles}` when listing, `{ok, profile}` for one. Follow its `workflow`
+list to reach the look, then judge the result with `validate_sprite_against_style`.
+
+| Parameter | Type | Required | Default |
+| --- | --- | --- | --- |
+| `profile` | string | no | _none_ |
+
+
+### `validate_sprite_against_style`
+
+Judge a finished sprite against a style profile's budgets.
+
+Compares the sprite's canvas, colour count, ramp count, isolated pixels, animation tag
+lengths and (for the 15-bit profiles) palette values with `profile`. A **hard** limit
+(the 16-colour SNES-classic budget) is an error; a convention is a warning. This counts
+and compares; whether the art is *good* is for `render_preview(views=["color", "value",
+"silhouette"])` to show, and a passing report is not an `ART_APPROVED` verdict.
+
+Args:
+    filename: The sprite, relative to the workspace.
+    profile: `snes_classic`, `snes_premium` or `hd2d` (see `get_style_profile`).
+    subject: "character" (default), "prop", "icon" or "tile".
+    frame: The frame to measure (1-based).
+
+Returns a ``workflow_manifest.v1`` (kind "validation") whose `validation` block is
+`{passed, checks[], errors[], warnings[]}`; `validation.passed` is the verdict.
+
+| Parameter | Type | Required | Default |
+| --- | --- | --- | --- |
+| `filename` | string | yes |  |
+| `profile` | string | yes |  |
+| `subject` | string | no | character |
+| `frame` | integer | no | 1 |
 
 
 ## Aseprite official API, CLI batch & native commands

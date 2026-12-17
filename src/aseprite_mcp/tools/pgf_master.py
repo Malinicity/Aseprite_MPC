@@ -210,16 +210,41 @@ def pgf_generate_clip(
     view: str = "right",
     role: str = "scout",
     ticks_per_frame: int = 6,
+    hair_style: str = "swept",
+    expression: str = "neutral",
+    skin: str = "#d39770",
+    hair: str = "#65403f",
+    cloth: str = "#3e7775",
+    trousers: str = "#494558",
+    leather: str = "#86573d",
+    accent: str = "#d4a265",
     materialize_aseprite: bool = True,
     overwrite: bool = False,
 ) -> dict[str, Any]:
-    """Generate an animated PGF motion clip (idle, walk, pulse) with tags and layered .aseprite."""
+    """Generate an animated PGF motion clip (idle, walk, pulse) with tags and layered .aseprite.
+
+    The look parameters (`role`, `hair_style`, `expression` and the six colours) are the same
+    as `pgf_generate_character_views` and **default to the same values**: pass the ones you
+    gave the views, or the clip comes out in the default scout palette and does not match
+    them. A walk is 8 distinct poses (contact, down, passing, up on each leg) and an idle
+    is 8 poses with a blink; `ticks_per_frame` sets the pace (6 ticks is 100 ms).
+    """
     base = _resolve_prefix(output_prefix)
     ase_path = _named(base, ".aseprite")
     spec = AssetSpec(
         family=Family(family.lower()),
         seed=int(seed),
-        design=parse_design(role=role),
+        design=parse_design(
+            role=role,
+            hair_style=hair_style,
+            expression=expression,
+            skin=skin,
+            hair=hair,
+            cloth=cloth,
+            trousers=trousers,
+            leather=leather,
+            accent=accent,
+        ),
         view=View(view.lower()),
     )
     fw = build_framework(_named(base, ".pgf"))

@@ -64,6 +64,7 @@ EDITOR_ONLY_TESTS = (
     "test_indexed_background", "test_indexed_sprites", "test_layer_address",
     "test_overwrite",
     "test_regressions", "test_selection", "test_selection_scoping", "test_shading",
+    "test_style_profiles_editor",
     "test_stray_pixels", "test_tools", "test_walk_template_batch", "test_workflows",
 )
 

@@ -122,13 +122,22 @@ def p0_p8_production_workflow(asset_goal: str, target_engine: str = "godot") -> 
     return (
         f"Produce original pixel art for: {asset_goal} (target engine: {target_engine}).\n"
         "1. Read `master_skill_get_guidance('SKILL.md')` and `references/production-workflow.md`.\n"
-        "2. Use `pgf_generate_asset`, `pgf_generate_npc`, `pgf_generate_monster`, or `pgf_generate_world` "
-        "to build a deterministic semantic base with Region layers in `.aseprite`.\n"
-        "3. Refine silhouette, material clusters, shading (`shade_region_by_light`, `dither_band`, "
+        "2. Pick the look first: `get_style_profile()` lists `snes_classic`, `snes_premium` and "
+        "`hd2d`; read the one you want in full and keep to its canvas, colour and frame budgets "
+        "(`references/style-profiles.md`).\n"
+        "3. Build a deterministic semantic base with `pgf_generate_character_views`, then "
+        "`pgf_generate_clip` per view and motion **with the same design and seed** (the clip takes "
+        "the same colour and style parameters as the views), or `pgf_generate_asset`, "
+        "`pgf_generate_npc`, `pgf_generate_monster`, `pgf_generate_world`. PGF is 96x96 and "
+        "realistic in proportion: a 16x24 chibi is drawn by hand with `draw_pixel_map` "
+        "(`references/pgf-workflow.md`).\n"
+        "4. Refine silhouette, material clusters, shading (`shade_region_by_light`, `dither_band`, "
         "`outline_smart`), and animations in Aseprite.\n"
-        "4. Inspect at 1x via `render_preview(views=['color', 'value', 'silhouette'])`.\n"
-        "5. Validate with `assess_sprite`, `validate_sprite_for_game_export`, and "
-        "`master_skill_validate_manifest` before exporting to Godot/Unity."
+        "5. Inspect at 1x via `render_preview(views=['color', 'value', 'silhouette'])` and, for "
+        "motion, `render_preview(frames=[1..8])` and `validate_loop`.\n"
+        "6. Validate with `assess_sprite`, `validate_sprite_against_style`, "
+        "`validate_sprite_for_game_export`, and `master_skill_validate_manifest` before "
+        "exporting to Godot/Unity. A passing report is `TECHNICAL_PASS`, not `ART_APPROVED`."
     )
 
 

@@ -42,7 +42,8 @@ def assess_asset(asset: NativeAsset) -> AssetAssessment:
     fragments=0 if asset.spec.family is Family.EFFECT else sum(len(part) for part in islands if len(part)<3)
     face=0
     if asset.spec.family is Family.CHARACTER:
-        inspection=inspect_pixels(f,asset.spec.design.expression,rear=asset.spec.view is View.BACK)
+        shown=asset.drawn_expression or asset.spec.design.expression
+        inspection=inspect_pixels(f,shown,rear=asset.spec.view is View.BACK)
         face=inspection.defects
     return AssetAssessment(((AssetDefect.PALETTE,max(0,len(colors)-PIXEL_PALETTE_BUDGET)),
                             (AssetDefect.MISSING_REGIONS,missing),(AssetDefect.FRAGMENTATION,fragments),

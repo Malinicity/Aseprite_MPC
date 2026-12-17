@@ -23,6 +23,8 @@ description: "Produce y audita pixel art original en Aseprite con Malloy MCP: SN
 | --- | --- |
 | Aseprite/Malloy y comandos | `references/malloy-integration.md`, `references/aseprite-troubleshooting.md` |
 | SNES-HD auténtico o moderno | `references/snes-hd-style.md` |
+| Elegir y medir el estilo (SNES clásico, SNES premium, HD-2D) | `references/style-profiles.md` |
+| Generadores PGF (vistas, clips, mundos) y sus límites | `references/pgf-workflow.md` |
 | Cinemático, inspiración técnica Eastward | `references/eastward-cinematic-style.md` |
 | Personajes, criaturas, idle, walk, attack | `references/character-animation.md` |
 | Tiles, terreno, biomas, oclusión | `references/tiles-biomes.md`, `references/portfolio-consistency.md` |

@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from enum import Enum
 from hashlib import sha256
 from .art import Cell, PixelPatch
-from .model import ACTIVE_SIZE, Design, Frame, Recipe
+from .model import ACTIVE_SIZE, Design, Expression, Frame, Recipe
 
 class Family(str, Enum):
     CHARACTER = 'character'
@@ -64,9 +64,14 @@ class AssetProgram:
 class NativeAsset:
     spec: AssetSpec
     frame: Frame
+    # The expression the frame was actually drawn with, when it differs from the design's:
+    # the blink pose of an idle, whose eyes are shut on purpose. None means the design's own.
+    drawn_expression: Expression | None = None
     def __post_init__(self) -> None:
         if not isinstance(self.spec, AssetSpec) or not isinstance(self.frame, Frame) or self.frame.size is not ACTIVE_SIZE:
             raise ValueError('Invalid native asset')
+        if self.drawn_expression is not None and not isinstance(self.drawn_expression, Expression):
+            raise ValueError('Invalid drawn expression')
 
 @dataclass(frozen=True, slots=True)
 class Clip:

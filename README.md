@@ -49,7 +49,7 @@ and leave the source alone, and a handful never start Aseprite at all. See
 [what a tool call launches](docs/DEVELOPMENT.md#what-a-tool-call-launches) for which is
 which.
 
-- **181 tools** across every part of a sprite: drawing (pixel-perfect and anti-aliased),
+- **183 tools** across every part of a sprite: drawing (pixel-perfect and anti-aliased),
   custom brushes and symmetry, ramp-aware shading, selections that scope later edits,
   palettes, layers, frames, cels, animation tags, slices and 9-patch, effects, text,
   tilemaps, transforms, and export (per-layer, per-tag, sprite sheets, GIF, onion-skin,
@@ -669,7 +669,7 @@ To tell which release a running server is, ask for `health_check` and read `vers
 and reports its version as 0.9.0, which was a bug in that release. A checkout of `main` keeps
 reporting the latest release's version until the next one is cut, so quote the commit as
 well when you report a problem from `main`. The PGF, MasterSkill and native-command tools
-and `get_tileset` (16 of the 181 listed here) are not in v0.11.0.
+and `get_tileset` (16 of the 183 listed here) are not in v0.11.0.
 
 ## Configuration
 
@@ -826,7 +826,7 @@ consistent as it grows. Always present: `ok`, `schema_version`, `kind`, `created
 `selection_applied` and `linked_frames_also_changed`. Top level rather than in a `pixels`
 section of their own, because the sections above each describe the *product* while these
 are a verdict on the *call*, and because every other result in this server reports them
-there: one rule reads them across all 181 tools. They are **absent rather than zero**, so a
+there: one rule reads them across all 183 tools. They are **absent rather than zero**, so a
 key that is present at all means there is something to read, and a tool that writes no
 pixels grows no `0` that reads as a claim about pixels. `apply_operations` used to drop
 them, which let a batch report `status: applied` for an op whose every pixel an active
@@ -1164,6 +1164,18 @@ also exposed as `skill://aseprite-master/*` MCP resources, with two prompts
 | --- | --- |
 | `master_skill_get_guidance` | Read Aseprite_MasterSkill v4.0 guidance, references, or templates. |
 | `master_skill_validate_manifest` | Run MasterSkill's static technical validator on an asset manifest JSON. |
+
+### Style profiles (SNES classic, SNES premium, HD-2D)
+
+A profile turns a target look into production budgets (canvas, colours, ramps, outline,
+frames, palette depth, lighting). Every figure in it is tagged `hardware`, `reference` or
+`convention`, so a project habit is never presented as a studio's process. See
+[`master_skill/references/style-profiles.md`](master_skill/references/style-profiles.md).
+
+| Tool | Description |
+| --- | --- |
+| `get_style_profile` | List the style profiles, or read one in full (budgets, `basis`, recommended tool `workflow`). Pure; no Aseprite. |
+| `validate_sprite_against_style` | Judge a sprite against a profile: canvas, colour and ramp counts, noise, animation tag lengths and 15-bit palette values. A hard limit is an error; a convention is a warning. |
 
 ### Aseprite official API, CLI batch & native commands
 | Tool | Description |

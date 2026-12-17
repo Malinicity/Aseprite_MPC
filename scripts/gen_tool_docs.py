@@ -55,6 +55,7 @@ GROUPS = [
     ("batch", "Batch operations"),
     ("pgf_master", "PGF procedural worlds, characters, NPCs, monsters & SFX"),
     ("master_skill", "MasterSkill v4.0 guidance & manifest QA"),
+    ("style", "Style profiles (SNES classic, SNES premium, HD-2D) and validation"),
     ("aseprite_native", "Aseprite official API, CLI batch & native commands"),
     ("gui", "GUI companion mode"),
     ("health", "Health & self-test"),

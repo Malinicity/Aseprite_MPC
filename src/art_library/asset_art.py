@@ -7,7 +7,7 @@ from pgf.domain.semantics import MaterialSlot as M, Region as R, Shade
 from .catalog import SemanticArtLibrary
 from .intent import intention
 from .operators import formulate_recipe
-from .pixel_grid import compose_grid
+from .pixel_grid import blink_if_due, compose_grid
 from .views import axial_character, mirror
 from .pixel_tools import Grid, Stamp, brush, line, rectangle
 
@@ -168,7 +168,10 @@ class AssetLibrary:
                 patches=plan.candidates[plan.selected].patches
             else:
                 patches=compose_grid(spec.design,intention(spec.design,1),1,motion,phase).patches
-            return AssetProgram(spec,formulate_recipe(request),mirror(patches) if spec.view is View.LEFT else patches)
+            # The recipe names the expression this frame draws. A blink is the one pose whose
+            # eyes are meant to be shut, and the review judges a frame against what it drew.
+            drawn=Request(blink_if_due(design,motion,phase))
+            return AssetProgram(spec,formulate_recipe(drawn),mirror(patches) if spec.view is View.LEFT else patches)
         g=Grid()
         if spec.family is Family.CREATURE:
             creature(g,spec,phase,motion)

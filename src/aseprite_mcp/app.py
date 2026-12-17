@@ -82,6 +82,10 @@ PGF Master Lab & MasterSkill v4.0 integration:
     worlds, then materialize them as Region-layered `.aseprite` files for refinement.
   * Validate manifests with `master_skill_validate_manifest`. Never treat a PGF
     `SEMANTIC_BASE_READY` status as final `ART_APPROVED` without 1x visual review.
+  * Choose the look with `get_style_profile` (profile ids: snes_classic, snes_premium, hd2d)
+    and judge a sprite against it with `validate_sprite_against_style`. Pass `pgf_generate_clip`
+    the same design parameters as the views, or the clip is drawn in the default palette.
+    PGF is 96x96 and realistic in proportion; a 16x24 chibi is drawn by hand.
   * For any Aseprite scripting/command/CLI capability beyond the high-level wrappers,
     query `aseprite_manual_lookup` (bundled official `aseprite/api` docs) and invoke
     `aseprite_run_command` (allowlisted document edits only, no scripts or file paths),
@@ -233,6 +237,7 @@ READ_ONLY_TOOLS = frozenset({
     "get_properties",
     "get_selection",
     "get_sprite_info",
+    "get_style_profile",
     "get_tilemap",
     # Reads the tiles back as text and makes the PNG in Python: no file is written, and
     # the sprite it opened is never saved.
@@ -257,6 +262,9 @@ READ_ONLY_TOOLS = frozenset({
     "validate_asset_spec",
     "validate_loop",
     "validate_minecraft_texture",
+    # Composes get_sprite_info, assess_sprite and get_palette, all read-only, and compares
+    # their readings with a profile in Python; nothing is saved.
+    "validate_sprite_against_style",
     "validate_sprite_for_game_export",
 })
 

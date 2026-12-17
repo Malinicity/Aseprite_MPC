@@ -7,7 +7,7 @@ patched; upgrade to the newest release. This line is part of the policy rather t
 changelog entry, so it moves with each minor release: it still said `0.9.x` after
 v0.10.0 shipped, which left a reader unable to tell which line was actually patched.
 
-`main` is ahead of the latest release (v0.11.0 has 165 tools and `main` has 181), and a
+`main` is ahead of the latest release (v0.11.0 has 165 tools and `main` has 183), and a
 fix lands on `main` first. To have a fix before the next release, run `main`; to stay on
 the release, pin it. [README: Release versus main](README.md#release-versus-main)
 

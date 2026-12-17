@@ -6,7 +6,7 @@ from pgf.domain.model import Design, Hair, Role
 from pgf.domain.semantics import MaterialSlot as M, Region as R
 from .craft import eye, mouth
 from .intent import intention
-from .pixel_grid import Pivots, body, pivots, motion_pose
+from .pixel_grid import Pivots, animate_patches, blink_if_due, body, pivots, motion_pose
 from .pixel_parts import EAR, HAIR_SWEPT, HAIR_CROP, HAIR_BOB, NOSE
 from .pixel_tools import Grid, Stamp
 
@@ -30,7 +30,7 @@ def mirror(patches: tuple[PixelPatch, ...]) -> tuple[PixelPatch, ...]:
     return tuple(replace(p,cells=tuple((95-x,y) for x,y in p.cells)) for p in patches)
 
 
-def axial_pose(design: Design, motion: Motion | None, phase: int) -> Pivots:
+def axial_pose(design: Design, motion: Motion | None, phase: int, rear: bool = False) -> Pivots:
     p = pivots(design,1)
     broad = round((design.shoulder-.24)*20)
     # Axial views re-anchor the same anatomical parts rather than rotating a raster.
@@ -40,7 +40,7 @@ def axial_pose(design: Design, motion: Motion | None, phase: int) -> Pivots:
                 hip_near=(43-broad,56), hip_far=(53+broad,56),
                 knee_near=(42-broad,70), knee_far=(54+broad,70),
                 ankle_near=(41-broad,83), ankle_far=(55+broad,83))
-    return motion_pose(p,motion,phase)
+    return motion_pose(p,motion,phase,axial=True,rear=rear)
 
 
 def axial_head(g: Grid, origin: Cell, design: Design, rear: bool) -> None:
@@ -69,7 +69,8 @@ def axial_character(design: Design, view: View, motion: Motion | None, phase: in
     if view not in (View.FRONT,View.BACK):
         raise ValueError('Expected axial character view')
     g=Grid()
-    p=axial_pose(design,motion,phase)
-    body(g,p,intention(design,1),rear=view is View.BACK)
-    axial_head(g,p.head,design,view is View.BACK)
-    return g.operations
+    rear=view is View.BACK
+    p=axial_pose(design,motion,phase,rear)
+    body(g,p,intention(design,1),rear=rear)
+    axial_head(g,p.head,blink_if_due(design,motion,phase),rear)
+    return animate_patches(g.operations,motion,phase)

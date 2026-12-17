@@ -25,7 +25,10 @@ class Produce:
         program=self.knowledge.formulate(spec,motion,phase)
         if program.spec!=spec:
             raise ValueError('Knowledge changed asset identity')
-        asset=NativeAsset(spec,self.renderer.render(program))
+        # The asset records the expression its program drew when that is not the character's
+        # own (the blink), so every review of the frame judges it against what it shows.
+        drawn=program.recipe.expression
+        asset=NativeAsset(spec,self.renderer.render(program),None if drawn is spec.design.expression else drawn)
         review=assess_asset(asset)
         if not review.passed:
             raise ValueError('Native asset QA: '+str(review.findings))

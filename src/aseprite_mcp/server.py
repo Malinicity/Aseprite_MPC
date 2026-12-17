@@ -33,6 +33,7 @@ from .tools import (
     shading,
     slices,
     sprite,
+    style,
     tags,
     text,
     tilemap,

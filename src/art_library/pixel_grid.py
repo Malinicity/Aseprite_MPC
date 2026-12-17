@@ -1,7 +1,7 @@
 """Native pixel character composition: semantic parts on integer pivots."""
 from dataclasses import dataclass, replace
 from math import hypot
-from pgf.domain.art import Cell, Composition, Costume, Intent, Stage
+from pgf.domain.art import Cell, Composition, Costume, Intent, PixelPatch, Stage
 from pgf.domain.assets import Motion
 from pgf.domain.model import Design, Expression, Hair, Role
 from pgf.domain.semantics import MaterialSlot as M, Region as R
@@ -139,34 +139,125 @@ def body(grid: Grid, p: Pivots, intent: Intent, rear: bool = False) -> None:
     grid.stamp(near_hand, (p.wrist_near[0] - 2, p.wrist_near[1] - 1), R.HAND, glove, turn=3 if intent.costume is Costume.WORKSHOP else 0)
 
 
-def motion_pose(p: Pivots, motion: Motion | None, phase: int) -> Pivots:
+# A walk is eight distinct poses, and the planted foot slides back under the body while
+# the other swings through, which is what makes a step read as a step and not as a march.
+#
+#   phase  0        1      2        3      4        5      6        7
+#          contact  down   passing  up     contact  down   passing  up
+#          (near    (near  (feet    (far   (far     (far   (feet    (near
+#          forward) slides) cross)  reaches) forward) slides) cross) reaches)
+#
+# The old table was symmetric about its midpoint (phases 0 and 4, 1 and 3, 5 and 7 drew the
+# same pixels), so an eight-frame walk held four poses, and the foot in the air was the
+# one furthest forward: it stepped out and back instead of stepping through.
+WALK_STRIDE = (5, 3, 0, -3, -5, -3, 0, 3)
+WALK_LIFT_NEAR = (0, 0, 0, 0, 0, 2, 4, 2)
+WALK_LIFT_FAR = (0, 2, 4, 2, 0, 0, 0, 0)
+# The body is lowest as the weight lands and highest as the legs pass. Only ever pushed
+# down, so the torso overlaps the hips and never opens a gap above them.
+WALK_BOB = (1, 2, 1, 0, 1, 2, 1, 0)
+# Breathing: the head rises first and the arms follow a beat later, then both settle
+# below rest, so eight phases are eight different pixel layouts. Phase 4 is a blink.
+IDLE_HEAD = (0, -1, -1, 0, 0, 1, 1, 0)
+IDLE_ARMS = (0, 0, -1, -1, 0, 0, 1, 1)
+IDLE_BLINK_PHASE = 4
+
+HEAD_GROUP = frozenset({R.HEAD, R.HAIR, R.EYE, R.BROW, R.NOSE, R.MOUTH, R.EAR, R.NECK})
+ARM_GROUP = frozenset({R.FAR_ARM, R.NEAR_ARM, R.HAND})
+LEG_GROUP = frozenset({R.FAR_LEG, R.NEAR_LEG, R.FOOT})
+
+
+def _round_joint(start: Cell, end: Cell, first: float, second: float, side: float) -> Cell:
+    x, y = bend_joint(start, end, first, second, side)
+    return round(x), round(y)
+
+
+def _round_support(start: Cell, end: Cell, slack: float, side: float) -> Cell:
+    length = hypot(end[0] - start[0], end[1] - start[1])
+    return _round_joint(start, end, length * .49 + slack, length * .51 + slack, side)
+
+
+def motion_pose(p: Pivots, motion: Motion | None, phase: int, *, axial: bool = False,
+                rear: bool = False) -> Pivots:
+    """Joint positions for one phase of a motion; `axial` is the front and back views.
+
+    Idle moves no joint: it is a breath, applied to the drawn parts by `animate_patches`.
+    """
     if motion is None:
         return p
     if type(phase) is not int or not 0 <= phase < 8:
         raise ValueError('Expected one of eight logical motion phases')
     if motion is Motion.IDLE:
-        bob = (0, 0, -1, -1, -1, 0, 0, 0)[phase]
-        return replace(p, head=(p.head[0], p.head[1]+bob))
+        return p
     if motion is not Motion.WALK:
         raise ValueError('Unsupported anatomical motion')
-    stride = (0, 3, 5, 3, 0, -3, -5, -3)[phase]
-    lift_near = (0, 2, 4, 2, 0, 0, 0, 0)[phase]
-    lift_far = (0, 0, 0, 0, 0, 2, 4, 2)[phase]
-    def move(cell: Cell, dx: int, dy: int) -> Cell:
-        return (cell[0]+dx, cell[1]+dy)
-    return replace(p, ankle_near=move(p.ankle_near, stride, -lift_near),
-                   ankle_far=move(p.ankle_far, -stride, -lift_far),
-                   knee_near=move(p.knee_near, stride//2, -lift_near//2),
-                   knee_far=move(p.knee_far, -stride//2, -lift_far//2),
-                   wrist_near=move(p.wrist_near, -stride//2, 0),
-                   wrist_far=move(p.wrist_far, stride//2, 0),
-                   elbow_near=move(p.elbow_near, -stride//3, 0),
-                   elbow_far=move(p.elbow_far, stride//3, 0))
+    stride = WALK_STRIDE[phase]
+    lift_near, lift_far = WALK_LIFT_NEAR[phase], WALK_LIFT_FAR[phase]
+    if axial:
+        # Seen from the front a step is toward the viewer (down the screen), seen from the
+        # back it is away (up the screen). Spreading the feet sideways is a waddle.
+        depth = (-1 if rear else 1) * round(stride * .6)
+        ankle_near = (p.ankle_near[0], p.ankle_near[1] + depth - lift_near)
+        ankle_far = (p.ankle_far[0], p.ankle_far[1] - depth - lift_far)
+        knee_near = (p.knee_near[0], (p.hip_near[1] + ankle_near[1]) // 2)
+        knee_far = (p.knee_far[0], (p.hip_far[1] + ankle_far[1]) // 2)
+        swing = (-1 if rear else 1) * round(stride * .5)
+        wrist_near = (p.wrist_near[0], p.wrist_near[1] - swing)
+        wrist_far = (p.wrist_far[0], p.wrist_far[1] + swing)
+        elbow_near = (p.elbow_near[0], p.elbow_near[1] - swing // 2)
+        elbow_far = (p.elbow_far[0], p.elbow_far[1] + swing // 2)
+    else:
+        ankle_near = (p.ankle_near[0] + stride, p.ankle_near[1] - lift_near)
+        ankle_far = (p.ankle_far[0] - stride, p.ankle_far[1] - lift_far)
+        # A lifted leg folds at the knee, so the slack grows with the lift.
+        knee_near = _round_support(p.hip_near, ankle_near, .04 + lift_near * .8, 1.)
+        knee_far = _round_support(p.hip_far, ankle_far, .18 + lift_far * .8, 1.)
+        # The arms hang and swing against the legs. The standing pose has the far hand on
+        # its hip, which is a pose to hold and not one to walk in.
+        reach = round(stride * .7)
+        drop = round(abs(stride) * .2)
+        wrist_near = (p.shoulder_near[0] + 1 - reach, 57 - drop)
+        wrist_far = (p.shoulder_far[0] - 1 + reach, 57 - drop)
+        # Segments sized to the actual reach: the standing pose's 13+14 px segments are
+        # longer than a hanging arm and fold the elbow out into a hand on the hip.
+        elbow_near = _round_support(p.shoulder_near, wrist_near, .3, 1.)
+        elbow_far = _round_support(p.shoulder_far, wrist_far, .3, -1.)
+    return replace(p, ankle_near=ankle_near, ankle_far=ankle_far, knee_near=knee_near,
+                   knee_far=knee_far, wrist_near=wrist_near, wrist_far=wrist_far,
+                   elbow_near=elbow_near, elbow_far=elbow_far)
+
+
+def _shifted(patches: tuple[PixelPatch, ...], dy: int, regions: frozenset[R] | None = None,
+             skip: frozenset[R] = frozenset()) -> tuple[PixelPatch, ...]:
+    """The same patches with the chosen regions moved `dy` rows, in their original order."""
+    if not dy:
+        return patches
+    return tuple(
+        p if (regions is not None and p.region not in regions) or p.region in skip
+        else replace(p, cells=tuple((x, y + dy) for x, y in p.cells))
+        for p in patches)
+
+
+def animate_patches(patches: tuple[PixelPatch, ...], motion: Motion | None,
+                    phase: int) -> tuple[PixelPatch, ...]:
+    """Whole-body motion that no single joint carries: the walk bob and the breath."""
+    if motion is Motion.WALK:
+        return _shifted(patches, WALK_BOB[phase], skip=LEG_GROUP)
+    if motion is Motion.IDLE:
+        return _shifted(_shifted(patches, IDLE_HEAD[phase], HEAD_GROUP), IDLE_ARMS[phase], ARM_GROUP)
+    return patches
+
+
+def blink_if_due(design: Design, motion: Motion | None, phase: int) -> Design:
+    """The idle blinks on one phase; every other pose keeps the character's own expression."""
+    if motion is Motion.IDLE and phase == IDLE_BLINK_PHASE:
+        return replace(design, expression=Expression.BLINK)
+    return design
 
 
 def compose_grid(design: Design, intent: Intent, variant: int, motion: Motion | None = None, phase: int = 0) -> Composition:
     grid = Grid()
     pose = motion_pose(pivots(design, variant), motion, phase)
     body(grid, pose, intent)
-    face(grid, pose.head, design)
-    return Composition(intent, grid.operations, variant)
+    face(grid, pose.head, blink_if_due(design, motion, phase))
+    return Composition(intent, animate_patches(grid.operations, motion, phase), variant)
