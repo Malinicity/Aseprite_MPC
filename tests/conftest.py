@@ -61,7 +61,8 @@ EDITOR_ONLY_TESTS = (
     "test_advanced", "test_background_fill", "test_background_reads",
     "test_background_writes", "test_expansion", "test_export_presets",
     "test_export_slice_metadata", "test_golden", "test_grayscale",
-    "test_indexed_background", "test_indexed_sprites", "test_overwrite",
+    "test_indexed_background", "test_indexed_sprites", "test_layer_address",
+    "test_overwrite",
     "test_regressions", "test_selection", "test_selection_scoping", "test_shading",
     "test_stray_pixels", "test_tools", "test_walk_template_batch", "test_workflows",
 )
@@ -191,6 +192,14 @@ def _workspace(tmp_path_factory):
     # Integration tests write exports to pytest tmp_path (outside the workspace).
     os.environ["ASEPRITE_MCP_ALLOW_ABSOLUTE"] = "1"
     yield ws
+
+
+@pytest.fixture(autouse=True)
+def _no_reserved_folders(monkeypatch):
+    """Undo any folder a test reserved with `config.reserve_folder`, which is process-wide."""
+    from aseprite_mcp.core import config as core_config
+
+    monkeypatch.setattr(core_config, "_RESERVED", frozenset())
 
 
 def pytest_collection_modifyitems(config, items):

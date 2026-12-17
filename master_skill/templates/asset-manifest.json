@@ -1,0 +1,46 @@
+{
+  "schema_version": "aseprite_master.asset_manifest.v2",
+  "asset_id": "replace_with_original_asset_id",
+  "asset_kind": "character",
+  "profile": "snes_hd",
+  "targets": ["godot4", "unity6"],
+  "source_aseprite": "characters/hero.aseprite",
+  "source_sha256": "REPLACE_AFTER_REAL_SOURCE_EXISTS",
+  "style_bible_revision": "1.0",
+  "files": [
+    {"path": "characters/hero_preview.png", "kind": "png", "width": 64, "height": 80, "require_transparency": true, "max_colors": 32},
+    {"path": "characters/hero_sheet.png", "kind": "spritesheet_png"},
+    {"path": "characters/hero_sheet.json", "kind": "spritesheet_json", "sheet_path": "characters/hero_sheet.png"},
+    {"path": "characters/hero_spriteframes.tres", "kind": "godot_spriteframes"},
+    {"path": "characters/hero_slices.json", "kind": "slices_json"}
+  ],
+  "animations": [
+    {"tag": "walk_s", "loop": true, "frame_files": ["characters/walk_s_01.png", "characters/walk_s_02.png"], "durations_ms": [120, 120]}
+  ],
+  "palette": {"allowed_hex": [], "enforce": false},
+  "engines": {
+    "godot4": {
+      "delivery_route": "malloy_spriteframes",
+      "imported": false,
+      "playback_verified": false,
+      "evidence": ["evidence/godot_scene.png"]
+    },
+    "unity6": {
+      "delivery_route": "native_aseprite_importer",
+      "editor_branch": "6000.6",
+      "render_pipeline": "urp2d",
+      "require_animation": true,
+      "import_audit_report": "reports/hero_animated_unity_audit.json",
+      "imported": false,
+      "playback_verified": false,
+      "evidence": ["evidence/unity_scene.png"]
+    }
+  },
+  "review": {
+    "art_approved": false,
+    "critic_independent": false,
+    "mcp_readback_ok": false,
+    "blockers": [],
+    "evidence": ["evidence/contact_sheet.png"]
+  }
+}

@@ -1,0 +1,13 @@
+mcp_servers:
+  aseprite:
+    command: "uv"
+    args:
+      - "--directory"
+      - "C:/SET_ME/aseprite-mcp"
+      - "run"
+      - "aseprite-mcp"
+    env:
+      ASEPRITE_PATH: "C:/SET_ME/Aseprite/Aseprite.exe"
+      ASEPRITE_MCP_WORKSPACE: "C:/SET_ME/AsepriteWorkspace"
+      ASEPRITE_MCP_ALLOW_ABSOLUTE: "0"
+    supports_parallel_tool_calls: false

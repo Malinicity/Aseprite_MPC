@@ -49,7 +49,7 @@ and leave the source alone, and a handful never start Aseprite at all. See
 [what a tool call launches](docs/DEVELOPMENT.md#what-a-tool-call-launches) for which is
 which.
 
-- **165 tools** across every part of a sprite: drawing (pixel-perfect and anti-aliased),
+- **181 tools** across every part of a sprite: drawing (pixel-perfect and anti-aliased),
   custom brushes and symmetry, ramp-aware shading, selections that scope later edits,
   palettes, layers, frames, cels, animation tags, slices and 9-patch, effects, text,
   tilemaps, transforms, and export (per-layer, per-tag, sprite sheets, GIF, onion-skin,
@@ -665,10 +665,11 @@ Always give `--from`. The bare name `aseprite-mcp` on PyPI is a different, unrel
 so `uvx aseprite-mcp` would run someone else's code, not this server.
 
 To tell which release a running server is, ask for `health_check` and read `version` and
-`tools_registered`: v0.11.0 reports 0.11.0 and 165 tools. v0.10.0 registers 152
+`tools_registered`: v0.11.0 reports `version` 0.11.0 and `tools_registered` 165. v0.10.0 registers 152
 and reports its version as 0.9.0, which was a bug in that release. A checkout of `main` keeps
 reporting the latest release's version until the next one is cut, so quote the commit as
-well when you report a problem from `main`.
+well when you report a problem from `main`. The PGF, MasterSkill and native-command tools
+and `get_tileset` (16 of the 181 listed here) are not in v0.11.0.
 
 ## Configuration
 
@@ -825,7 +826,7 @@ consistent as it grows. Always present: `ok`, `schema_version`, `kind`, `created
 `selection_applied` and `linked_frames_also_changed`. Top level rather than in a `pixels`
 section of their own, because the sections above each describe the *product* while these
 are a verdict on the *call*, and because every other result in this server reports them
-there: one rule reads them across all 165 tools. They are **absent rather than zero**, so a
+there: one rule reads them across all 181 tools. They are **absent rather than zero**, so a
 key that is present at all means there is something to read, and a tool that writes no
 pixels grows no `0` that reads as a claim about pixels. `apply_operations` used to drop
 them, which let a batch report `status: applied` for an op whose every pixel an active
@@ -877,6 +878,27 @@ slice add/remove · replace_color.
 
 ## Tool catalogue
 
+Longer explanations of a few tools (the three meanings of "outline", `generate_ramp`'s
+curves, each criterion of `validate_sprite_for_game_export`) are in
+[`docs/TOOL_NOTES.md`](docs/TOOL_NOTES.md).
+
+### The `layer` argument
+
+A tool that acts on one layer takes `layer` as one of these:
+
+- **Nothing**: the top layer of the sprite.
+- **A number**: a top-level stack index, counted from 1 at the bottom.
+- **A name**: searched through groups.
+- **An address**, `#2` or `#3/1`: the stack path from the sprite down through its groups,
+  counted from 1 at the bottom. `#3/1` is the lowest layer inside the group at `#3`.
+  `get_sprite_info` gives every layer's `address`.
+
+A name is matched before an address. A name that two or more layers share is refused, with
+the address of each, rather than guessing which one was meant. Inside `apply_operations`, an
+address after an `add_layer` or `remove_layer` is refused because the stack has moved; use
+the name, or split the batch. The exports that take a layer (`export_layer`,
+`export_spritesheet`) select by name only.
+
 Relative filenames resolve inside the workspace (absolute paths require
 `ASEPRITE_MCP_ALLOW_ABSOLUTE=1`; see [Security](#security)).
 Frames and palette-aware operations are **1-based** for frames, **0-based** for palette
@@ -900,9 +922,9 @@ indices. Colours accept `#RRGGBB`, `#RRGGBBAA`, `r,g,b`, `r,g,b,a`, `index:N`, o
 | Tool | Description |
 | --- | --- |
 | `get_sprite_info` | Full structured state: size, mode, frames, layer tree, tags, palette. |
-| `render_preview` | Render a frame to a PNG image you can view, scaled up for small sprites; a large one is fitted to 2048 px on its longer side. A frame the sprite does not have is refused. `views` shows it several ways side by side from the same render: `color`, `value` (greys of each colour's own lightness, for whether the forms read without hue), `silhouette` (black on white, for whether the shape reads and its parts have air between them) and `actual` (1x). |
-| `get_pixels` | Read the pixel colours of a region, composited or from one named layer, as rows or as a compact symbol map (≤ 64×64 per call). |
-| `assess_sprite` | Measure the drawing: colours and ramps, noise, jagged diagonals, how much of the canvas is used, centring, symmetry, palette conformance against a declared ramp, and tile seams. Each measurement worth acting on comes back with a line saying why, in `readings` and again split into `defects` and `observations`. `subject` is `"character"` (default) or `"prop"`, which withholds the "masses have fused" reading and the keyline readings, which assume a character. |
+| `render_preview` | Render a frame to a PNG image you can view (or up to 16 frames side by side, with `frames`), scaled up for small sprites; a large one is fitted to 2048 px on its longer side. A frame the sprite does not have is refused. `views` shows it several ways side by side from the same render: `color`, `value` (greys of each colour's own lightness, for whether the forms read without hue), `silhouette` (black on white, for whether the shape reads and its parts have air between them) and `actual` (1x). |
+| `get_pixels` | Read the pixel colours of a region, composited or from one named layer, as rows or as a compact symbol map (≤ 64×64 per call). Pass the `legend` from an earlier map read and each colour keeps its symbol. |
+| `assess_sprite` | Measure the drawing: colours and ramps, noise, jagged diagonals, how much of the canvas is used, centring, symmetry, palette conformance against a declared ramp, and tile seams. Each measurement worth acting on comes back with a line saying why, in `readings` and again split into `defects` and `observations`. `subject` is `"character"` (default), `"prop"` or `"icon"`, which withhold the "masses have fused" reading and the keyline readings that assume a character, or `"tile"`, which also withholds the canvas-placement readings and measures the wrap seams. |
 | `diff_sprites` | Compare two frames pixel for pixel: pixels added to or removed from the silhouette, repainted inside it, or changed in alpha alone, plus the colours involved and the box they sit in. Says so loudly when nothing changed, and takes `expect=` to turn the measurement into a pass or a fail. |
 | `list_sprites` | List sprite/image files in the workspace. |
 
@@ -1041,8 +1063,9 @@ satisfied by a tool that wrote the right number of pixels in the wrong places.
 | --- | --- |
 | `create_tilemap_layer` | Create a tilemap layer with a tile size + empty grid. |
 | `add_tile` · `fill_tile` · `paint_tile_pixels` | Define/draw the tileset artwork. |
-| `set_tile` · `set_tiles` · `fill_tilemap` | Place tiles on the grid. |
-| `get_tilemap` | Read the grid of tile indices. |
+| `set_tile` · `set_tiles` · `fill_tilemap` | Place tiles on the grid, optionally flipped (`flip_x`, `flip_y`, `flip_d`). |
+| `get_tilemap` | Read the grid of tile indices, plus the cells that are flipped. |
+| `get_tileset` | See the tiles of a tilemap layer, as one PNG strip in index order. |
 
 ### Image stamping
 | Tool | Description |
@@ -1085,7 +1108,7 @@ entry.
 | `export_tag_gif` | Export only a named tag's frames as a GIF. |
 | `export_spritesheet` | Pack frames into a sheet (+ JSON metadata; layer/tag filters & splits). |
 | `export_spritesheet_packed` | Pack frames with extrude (the one-pixel border that stops texture bleeding in a game engine), merged duplicates and trim. |
-| `export_frames` | Export each frame to its own file (`{frame}` pattern). |
+| `export_frames` | Export each frame to its own file (`{frame}` pattern). The server expands the pattern itself and returns the files it wrote. |
 | `export_layer` · `export_layers` | Export one layer / each layer to separate files. |
 | `export_tags` | Export each animation tag's frames to separate files. |
 | `export_onion_skin` | Render a frame with neighbouring frames ghosted behind it. |
@@ -1111,6 +1134,44 @@ entry.
 | Tool | Description |
 | --- | --- |
 | `apply_operations` | Apply many edits to one sprite atomically in a single process (`dry_run` to validate only). See [Batch operations](#batch-operations). |
+
+### PGF procedural worlds, characters, NPCs, monsters & SFX
+
+Deterministic generators: the same arguments and seed give the same pixels. Character,
+NPC, monster and prop bases are 96×96. Everything is no-clobber by default, and a call that
+would replace any of its outputs is refused before it writes the first one. Writing the
+`.aseprite` needs Aseprite; pass `materialize_aseprite=False` for PNG output only.
+
+| Tool | Description |
+| --- | --- |
+| `pgf_generate_asset` | Generate a semantic 96×96 PGF asset base (PNG + optional Region-layered `.aseprite`). |
+| `pgf_generate_character_views` | Generate all 4 directional views (right, left, front, back) for a character/NPC. |
+| `pgf_generate_clip` | Generate an animated PGF motion clip (`idle`, `walk`, `pulse`) with tags and layered `.aseprite`. |
+| `pgf_generate_world` | Compile a deterministic PGF world with seamless 16×16 autotiling, collision mask, and route. |
+| `pgf_illuminate_asset` | Apply PGF discrete palette-index illumination without alpha blur. |
+| `pgf_synthesize_sfx` | Synthesize a deterministic procedural 16-bit PCM WAV sound effect (`step`, `spark`, `chime`). |
+| `pgf_generate_monster` | Generate a semantic monster sprite or 8-frame clip (`beast`, `slime`, `golem`, `wraith`). |
+| `pgf_generate_npc` | Generate a role-styled NPC base (`villager`, `guard`, `mage`, `merchant`) with semantic layers. |
+| `pgf_generate_biome_pack` | Generate a biome pack: world, environment, NPC and monster, plus a manifest validated by MasterSkill (the manifest needs `world.aseprite`, so it is skipped with `materialize_aseprite=False`). |
+
+### MasterSkill v4.0 guidance & manifest QA
+
+The documents live in [`master_skill/`](master_skill/) and ship inside the wheel. They are
+also exposed as `skill://aseprite-master/*` MCP resources, with two prompts
+(`p0_p8_production_workflow`, `world_and_biome_workflow`).
+
+| Tool | Description |
+| --- | --- |
+| `master_skill_get_guidance` | Read Aseprite_MasterSkill v4.0 guidance, references, or templates. |
+| `master_skill_validate_manifest` | Run MasterSkill's static technical validator on an asset manifest JSON. |
+
+### Aseprite official API, CLI batch & native commands
+| Tool | Description |
+| --- | --- |
+| `aseprite_manual_lookup` | Query the bundled official Aseprite Lua API & `app.command.*` manual. |
+| `aseprite_run_command` | Execute an allowlisted `app.command.*` that edits the open sprite (`Flip`, `CanvasSize`, `HueSaturation`, ...). Scripts, open/save/export and commands that take a path are refused. |
+| `aseprite_use_tool` | Paint using Aseprite's native `app.useTool`. The `gradient` tool and `shading` ink are refused: they crash headless Aseprite. |
+| `aseprite_cli_batch` | Batch export: per layer, tag or frame from a pattern, or a plain filename through Aseprite's CLI with `--trim`, `--sheet` and `--data`. Inside the workspace and no-clobber by default. |
 
 ### GUI companion mode
 | Tool | Description |
@@ -1200,12 +1261,18 @@ src/aseprite_mcp/
                   validation, asset_spec, minecraft, engines/ and slice_metadata
                   (engine export formats), ramps, indexed and lighting (colour
                   and light arithmetic), quality and spritediff (the measurements),
-                  loopcheck, timing, frameops, motion and inbetween (animation maths)
+                  loopcheck, timing, frameops, motion and inbetween (animation maths),
+                  pgf_bridge (PGF frames -> Aseprite Lua), skill_data (locates the
+                  MasterSkill documents)
   tools/          one module per domain: sprite, inspect, layers, frames, tags,
                   cels, animation, drawing, brushes, shading, selection, effects,
                   text, tilemap, image, palette, slices, transform, export,
                   export_presets, minecraft, reference, workflow, asset_spec,
-                  batch, gui, health (+ common.py)
+                  batch, pgf_master, master_skill, aseprite_native, gui, health
+                  (+ common.py)
+src/pgf/          vendored PGF engine: deterministic assets, worlds, lighting, audio
+src/art_library/  vendored art recipes the PGF tools draw with
+master_skill/     MasterSkill documents, templates, validator and Aseprite API manual
 docs/TOOLS.md     full auto-generated tool reference, every registered tool
 docs/CLIENTS.md   per-client setup, transports, and what to do when a client
                   mangles arguments
@@ -1229,8 +1296,9 @@ This server hands an AI agent a **file capability**, so access is scoped by defa
   `import_image`, `import_spritesheet`, all `export_*`, `export_game_asset_bundle`) refuses to overwrite an
   existing file; pass `overwrite=True` to replace it on purpose. Multi-file exports
   validate every target up front, so they fail before writing anything if any target
-  already exists. Pattern exports (`frames/walk_{frame}.png`) are expanded by Aseprite
-  itself, so they are checked against everything the pattern could match.
+  already exists. Pattern exports (`frames/walk_{frame}.png`) are expanded by the server,
+  never by Aseprite: every resulting path is checked before anything is written, and no
+  filename containing `{` or `}` is ever handed to Aseprite.
 - **Bounded work per call.** A single call cannot exhaust the host: batch op-lists and
   pixel/tile/colour lists are capped, canvases are capped at 16384px per axis **and**
   16,777,216 pixels of area (so two individually-legal axes can't add up to gigabytes),
@@ -1284,7 +1352,10 @@ Run `health_check` to confirm the configuration (Aseprite path, workspace, sandb
 
 ## Troubleshooting
 
-- **"Could not locate Aseprite."** Set `ASEPRITE_PATH` to the full executable path.
+- **"Could not locate Aseprite."** Set `ASEPRITE_PATH` to the full executable path. The
+  message lists the locations that were checked.
+- **A file with `{` or `}` in its name is refused.** Aseprite reads braces as placeholders
+  and would save under another name. Rename the file.
 - **Nothing happens / permission denied on save.** Ensure the workspace path is writable.
   Relative filenames go under `ASEPRITE_MCP_WORKSPACE`; `health_check` reports the
   directory files are actually landing in.

@@ -1,0 +1,33 @@
+{
+  "schema_version": "aseprite_master.review.v1",
+  "asset_id": "replace_with_real_asset_id",
+  "reviewer_role": "independent_pixel_art_critic",
+  "self_review_only": true,
+  "source_sha256": "",
+  "profile": "snes_hd",
+  "context_at_1x": "",
+  "silhouette_and_readability": "",
+  "value_and_palette": "",
+  "materials_and_cluster_craft": "",
+  "animation_and_foot_contact": "",
+  "tiles_and_context": "",
+  "blockers": [],
+  "majors": [],
+  "minors": [],
+  "first_highest_value_fix": "",
+  "approved": false,
+  "reason": "Missing artwork or external approval",
+  "evidence": [],
+  "engine_tests": {
+    "godot4": {
+      "imported": false,
+      "playback_verified": false,
+      "evidence": []
+    },
+    "unity6": {
+      "imported": false,
+      "playback_verified": false,
+      "evidence": []
+    }
+  }
+}

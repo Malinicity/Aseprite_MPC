@@ -28,7 +28,7 @@ Two environment variables matter for every client:
 
 | Variable | Why you want it set |
 | --- | --- |
-| `ASEPRITE_PATH` | Full path to `Aseprite.exe` / `aseprite`. If it is unset the server tries `aseprite` on `PATH`, then the usual Steam, standalone and system locations; naming it explicitly is the only way to be sure which install the server drives. A value that is set but wrong is an error, never a fallback. |
+| `ASEPRITE_PATH` | Full path to `Aseprite.exe` / `aseprite`. If it is unset (or empty) the server tries `aseprite` and `Aseprite` on `PATH`, then the usual Steam, standalone and system install locations for the platform it is running on, and only that platform's; naming it explicitly is the only way to be sure which install the server drives. A value that is set but wrong is an error, never a fallback. |
 | `ASEPRITE_MCP_WORKSPACE` | The folder relative sprite filenames resolve inside. **Always set this explicitly.** |
 
 `ASEPRITE_MCP_WORKSPACE` deserves the emphasis. Relative paths are the normal way to
@@ -62,7 +62,7 @@ client wants.
 
 **Release versus main.** The unpinned forms track `main`, which can be ahead of the latest
 release (v0.11.0). Ask for `health_check` and read `version` and `tools_registered` to see
-which you are running: v0.11.0 reports 0.11.0 and 165 tools. More in the
+which you are running: v0.11.0 reports 0.11.0 and 165 tools, and `main` has more. More in the
 [README](../README.md#release-versus-main).
 
 **The console-script lock (Windows).** `uv run aseprite-mcp` executes
@@ -311,8 +311,9 @@ is generated from the same registry; a lower number means a tool module failed t
 The count is not repeated here because it changes every time a tool is added.
 
 If `aseprite_found` is false, the `reason` field carries the error from the search. For an
-unset `ASEPRITE_PATH` it only says to set it; it does not list the places that were tried
-(those are `PATH`, then the usual install folders). If `ASEPRITE_PATH` is set but wrong, the
+unset or empty `ASEPRITE_PATH` it says which of the two it was, that `aseprite` and
+`Aseprite` were not on `PATH`, and lists each install location that was checked for the
+running platform, with an example path to set. If `ASEPRITE_PATH` is set but wrong, the
 `reason` names the value that failed.
 
 ---

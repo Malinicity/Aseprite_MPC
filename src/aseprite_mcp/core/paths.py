@@ -5,23 +5,22 @@ over an existing file unless `overwrite=True`. Sandbox/escape violations still r
 `WorkspaceError`; an existing-target conflict raises the caller's chosen error type
 (`WorkspaceError` for sprite saves, `ExportError` for exports).
 
-Some Aseprite exports take a *pattern* rather than a filename (``frames/walk_{frame}.png``)
-and Aseprite expands it into many files, so the exact names are not known up front.
-`ensure_output_pattern` applies the same policy to those by refusing when anything the
-pattern could expand into already exists.
+The pattern exports (``frames/walk_{frame}.png``) expand their names in Python
+(`core.exportplan`) and put each literal path through `config.resolve` and the same
+no-clobber check, so no pattern ever reaches Aseprite.
 """
 
 from __future__ import annotations
 
-import glob as _glob
-import re
+import atexit
+import os
+import shutil
+import sys
+import tempfile
 from pathlib import Path
 
 from . import config
 from .errors import WorkspaceError
-
-# Aseprite's export placeholders: {frame}, {layer}, {tag}, {title}, {slice}, ...
-_PLACEHOLDER_RE = re.compile(r"\{[a-zA-Z0-9_]*\}")
 
 
 def ensure_output_path(
@@ -42,6 +41,7 @@ def ensure_output_path(
     `create_parent` defaults to True because Aseprite will not create an output folder
     itself; pass False to validate a target without touching the filesystem.
     """
+    refuse_placeholders(str(path))
     # sandbox check, then the parent mkdir only once the path is confirmed safe
     resolved = config.resolve(str(path), create_parent=create_parent)
     if resolved.exists() and not overwrite:
@@ -51,72 +51,92 @@ def ensure_output_path(
     return resolved
 
 
-def _pattern_to_glob(part: str) -> str:
-    """Turn one path component into a glob, with `{placeholder}` -> `*`.
-
-    Literal text is escaped so a name containing glob metacharacters (``[``, ``?``,
-    ``*``) matches itself rather than acting as a wildcard. Otherwise
-    ``a[b]_{frame}.png`` would report a false conflict against an unrelated ``ab_1.png``.
-    """
-    out: list[str] = []
-    cursor = 0
-    for match in _PLACEHOLDER_RE.finditer(part):
-        out.append(_glob.escape(part[cursor:match.start()]))
-        out.append("*")
-        cursor = match.end()
-    out.append(_glob.escape(part[cursor:]))
-    return "".join(out)
+# ===== braces ===========================================================================
+# Aseprite fills placeholders into any filename it saves to, by the CLI or a script:
+# {layer}, {tag}, {group}, and any brace word starting with "frame" ({frame+1}, {framex}),
+# measured with Aseprite 1.3.18. Any difference between a model of that expansion and
+# the real one can put a file outside the workspace, so no filename holding a brace is
+# ever handed to Aseprite: single outputs and every path a script gets are refused here,
+# `run_cli` refuses a brace in any filename argument, and the pattern exports expand their
+# names in Python (`core.exportplan`).
 
 
-def expansion_matches(resolved: Path, *, limit: int = 20) -> list[Path]:
-    """Existing files that `resolved` (a placeholder pattern) could expand into.
-
-    Returns at most `limit` matches, enough to name a few in an error message without
-    walking a huge directory. A path with no placeholder yields the path itself if it
-    exists, so callers can treat both shapes uniformly.
-    """
-    parts = resolved.parts
-    first = next((i for i, part in enumerate(parts) if _PLACEHOLDER_RE.search(part)), None)
-    if first is None:
-        return [resolved] if resolved.exists() else []
-
-    base = Path(*parts[:first]) if first else Path(resolved.anchor or ".")
-    pattern = "/".join(_pattern_to_glob(part) for part in parts[first:])
-    found: list[Path] = []
-    for match in base.glob(pattern):
-        found.append(match)
-        if len(found) >= limit:
-            break
-    return found
+def refuse_placeholders(path: str) -> None:
+    """A file Aseprite saves or opens may not have a brace in its path. Every path handed
+    to a script (`lua_path`) and every single output (`ensure_output_path`) goes here."""
+    if "{" in str(path) or "}" in str(path):
+        raise WorkspaceError(
+            f"The path '{path}' contains a brace. Aseprite reads braces as placeholders "
+            "and fills them in, writing files nobody named, so a single file's name may "
+            "not have one. Patterns belong to export_frames, export_layers and export_tags.")
 
 
-def ensure_output_pattern(
-    pattern: str,
-    *,
-    overwrite: bool = False,
-    error_type: type = WorkspaceError,
-) -> Path:
-    """No-clobber policy for a placeholder export pattern (``frames/walk_{frame}.png``).
+# ===== scratch files Aseprite reads or writes ===========================================
+# A preview, a stamp from base64 and the health check pass a temporary file to Aseprite,
+# and the brace rule above holds for those paths too. A temporary folder whose path holds
+# a brace (TMP=C:\{work}\tmp) used to fail every such call with a refusal that blamed the
+# file's name. The usual folder is used when it has no brace. Otherwise the files go in a
+# private folder (`mkdtemp`: readable by this user only) made inside the first of the
+# platform's standard temporary folders that has no brace and takes one: those folders
+# are shared with every user of the machine (C:\Windows\Temp, /tmp), so files are never
+# put in them directly. The private folder is made once per process and reused, and
+# removed with what is in it when the process exits (issue 328: each server start that
+# fell back used to leave one behind). With none to be had, the refusal names the
+# temporary folder as the cause.
+_SCRATCH: dict[str, str] = {}
 
-    Aseprite expands the placeholders itself, so the concrete filenames are unknown to
-    us. Instead of guessing them, this refuses when *anything* the pattern could expand
-    into is already on disk, the conservative reading of "don't clobber". Returns the
-    resolved absolute pattern `Path` for handing to the Aseprite CLI.
-    """
-    # sandbox check + safe parent mkdir: Aseprite expands the placeholders but will not
-    # create the directory it writes them into.
-    resolved = config.resolve(str(pattern), create_parent=True)
-    if overwrite:
-        return resolved
-    existing = expansion_matches(resolved)
-    if existing:
-        shown = ", ".join(sorted(p.name for p in existing[:5]))
-        more = "" if len(existing) <= 5 else f" (and {len(existing) - 5} more)"
-        raise error_type(
-            f"Output pattern '{resolved}' would overwrite existing files: {shown}{more}. "
-            "Pass overwrite=True to replace them, or export to a new directory."
-        )
-    return resolved
+
+def remove_scratch_folder() -> None:
+    """Remove the private scratch folder, if this process made one. Run at exit."""
+    made = _SCRATCH.pop("folder", None)
+    if made:
+        shutil.rmtree(made, ignore_errors=True)
+
+
+atexit.register(remove_scratch_folder)
+
+
+def _platform_temp_folders() -> list[str]:
+    if sys.platform == "win32":
+        folders = [os.path.join(os.environ.get("LOCALAPPDATA", ""), "Temp")
+                   if os.environ.get("LOCALAPPDATA") else "",
+                   os.path.join(os.environ.get("SYSTEMROOT", r"C:\Windows"), "Temp"),
+                   r"C:\Temp", r"C:\Tmp"]
+    else:
+        folders = ["/tmp", "/var/tmp", "/usr/tmp"]
+    return [f for f in folders if f]
+
+
+def _braced(path: str) -> bool:
+    return "{" in path or "}" in path
+
+
+def scratch_folder(candidates: list[str] | None = None) -> str:
+    """A temporary folder whose path has no brace, for files handed to Aseprite.
+
+    `candidates` replaces the platform's standard folders, for tests."""
+    usual = tempfile.gettempdir()
+    if not _braced(usual):
+        return usual
+    made = _SCRATCH.get("folder")
+    if made and os.path.isdir(made):
+        return made
+    for folder in (_platform_temp_folders() if candidates is None else candidates):
+        if _braced(folder) or not os.path.isdir(folder):
+            continue
+        # Neither the prefix nor mkdtemp's random part (letters, digits, "_") has a
+        # brace, so the folder made inside one without a brace has none either.
+        try:
+            made = tempfile.mkdtemp(prefix="asemcp_scratch_", dir=folder)
+        except OSError:
+            continue                # not one this user can write to
+        _SCRATCH["folder"] = made
+        return made
+    raise WorkspaceError(
+        f"The temporary folder '{usual}' has a brace in its path. Aseprite reads braces as "
+        "placeholders, so it cannot be handed a file there, and no standard temporary "
+        "folder without one could be written to. Set TMP and TEMP (TMPDIR on macOS and "
+        "Linux) to a folder whose path has no brace, and start the server again.")
 
 
 # ===== the selection sidecar ==========================================================

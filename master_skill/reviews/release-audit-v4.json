@@ -1,0 +1,62 @@
+{
+  "schema_version": "aseprite_master.forensic_release_report.v4",
+  "base_archive": {
+    "file": "Aseprite_MasterSkill_v3.0_Unity_Godot_Forensic_2026-11-11(1).zip",
+    "sha256": "82c0f5f67ccbc2fd20b9fb8438335bf8e10a746e6e7df24ba02eaac2637d9131",
+    "zip_entries": 45,
+    "uncompressed_bytes": 231065
+  },
+  "date": "2026-11-12",
+  "source_pins": {
+    "MalloyTheDev/aseprite-mcp": "ebf1f2bc16d8a59211e03a7ed44b545699697270",
+    "with-pebbly/aseprite-ai-artist": "9def814c655acf86828f598ea88ca4cc41503389"
+  },
+  "baseline_tests_passed": 46,
+  "v4_regression_tests_expected": 86,
+  "new_platform_targets": [
+    "Codex Desktop",
+    "Claude Desktop",
+    "Claude Code",
+    "Antigravity",
+    "OpenCode",
+    "Hermes Agent",
+    "generic MCP host conditional"
+  ],
+  "engines_preserved": [
+    "Godot 4",
+    "Unity 6"
+  ],
+  "quality": "Static audit plus synthetic/temporary filesystem tests; no editor/runtime invocation",
+  "checks": [
+    "ZIP integrity",
+    "SHA-256 file manifest",
+    "portable frontmatter",
+    "165 Malloy tool inventory",
+    "Python syntax compile",
+    "TOML/JSON/YAML config parsing",
+    "client installation and rollback fault injection",
+    "no-clobber",
+    "workspace/path protections",
+    "self-report cannot certify visual QA",
+    "Godot and Unity regression"
+  ],
+  "not_executed": [
+    "Aseprite desktop",
+    "MCP actual user session",
+    "Codex Desktop",
+    "Claude Desktop",
+    "Claude Code",
+    "Antigravity",
+    "OpenCode",
+    "Hermes desktop",
+    "Unity",
+    "Godot",
+    "PowerShell wrapper on Windows"
+  ],
+  "not_claimed": [
+    "professional visual quality",
+    "end-to-end compatibility with all local models",
+    "all 165 tools executed",
+    "host app acceptance"
+  ]
+}

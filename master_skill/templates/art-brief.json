@@ -1,0 +1,97 @@
+{
+  "schema_version": "aseprite_master.art_brief.v1",
+  "asset_id": "character_original_001",
+  "game": "Arhalies",
+  "intent": "original top-down character with 4 directional walk cycles",
+  "profile": "snes_hd",
+  "view": "three_quarter_top_down",
+  "canvas": {
+    "width": 64,
+    "height": 80,
+    "tile_size": 16
+  },
+  "display": {
+    "base_viewport": [
+      320,
+      180
+    ],
+    "scale_policy": "integer_nearest"
+  },
+  "palette": {
+    "max_colors": 32,
+    "source": "original_author_palette",
+    "ramps": [
+      "skin",
+      "hair",
+      "cloth",
+      "accent",
+      "outline"
+    ]
+  },
+  "lighting": {
+    "direction": "top_left",
+    "temperature": "warm_key_cool_ambient",
+    "normal_maps": false
+  },
+  "identity": {
+    "silhouette_signature": "describe unique form",
+    "equipment": [],
+    "proportion_anchors": [
+      "head",
+      "shoulder",
+      "hip",
+      "feet"
+    ],
+    "foot_pivot": [
+      32,
+      77
+    ]
+  },
+  "animation": {
+    "directions": [
+      "N",
+      "S",
+      "E",
+      "W"
+    ],
+    "actions": [
+      "idle",
+      "walk"
+    ],
+    "frames_per_direction": 8,
+    "loop": true,
+    "fps_is_not_a_fixed_requirement": true
+  },
+  "export": {
+    "targets": [
+      "godot4",
+      "unity6"
+    ],
+    "godot4": {
+      "spritesheet_metadata": true,
+      "godot_spriteframes": true,
+      "slices_json": true
+    },
+    "unity6": {
+      "route": "native_aseprite_importer",
+      "editor_branch": "6000.6",
+      "renderer": "urp2d",
+      "package": "com.unity.2d.aseprite",
+      "verify_clip_tags": true,
+      "slices_external": true
+    },
+    "keep_editable_layers": true
+  },
+  "provenance": {
+    "kind": "original",
+    "reference_urls": [],
+    "rights_reviewed": true
+  },
+  "acceptance": {
+    "readability_1x": true,
+    "no_placeholder": true,
+    "unique_walk_poses": true,
+    "no_visible_foot_slide": true,
+    "human_approval_required": false
+  }
+}

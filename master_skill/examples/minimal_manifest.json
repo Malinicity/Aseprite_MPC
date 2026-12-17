@@ -1,0 +1,10 @@
+{
+  "schema_version": "aseprite_master.asset_manifest.v1",
+  "asset_id": "EXAMPLE_ONLY_NO_ART_DELIVERED",
+  "profile": "snes_hd",
+  "source_aseprite": "characters/hero.aseprite",
+  "files": [{"path": "characters/hero.png", "kind": "png", "width": 64, "height": 80, "require_transparency": true, "max_colors": 32}],
+  "animations": [],
+  "palette": {"allowed_hex": [], "enforce": false},
+  "review": {"art_approved": false, "godot_imported": false}
+}

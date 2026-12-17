@@ -211,7 +211,11 @@ def add_outline(
     its two widths empty.
 
     For an outline in colours taken from the artwork's own ramp rather than one flat
-    colour, see `outline_smart`, which varies hue instead of width.
+    colour, see `outline_smart`, which varies hue instead of width. Drawn after shading,
+    a flat colour that is not a step of that ramp drops palette conformance. This
+    keyline is not the filled silhouette `shade_region_by_light` measures, which has to
+    exist before the shade, and it is not `normalize_edge_runs`, which only tidies an
+    edge that is already there.
 
     A Background is refused, in either colour mode: every pixel on one is drawn, so an
     outline has no empty pixel to go into or grow from. Outline the art on its own layer;
@@ -562,15 +566,19 @@ local EFFECT_NS = "aseprite-mcp"
 local EFFECT_MARK = "effect_layer"
 
 local function effect_layer_for(spr, below, name, framenum)
-  local found = nil
-  local function scan(layers)
-    for _, l in ipairs(layers) do
-      if l.name == name then found = l end
-      if l.isGroup then scan(l.layers) end
-    end
+  -- Every layer with the name, through groups. Two of them make the name ambiguous: this
+  -- used to take the last one found, which need not be the one the caller meant (#305).
+  local named = _search_layers(spr.layers, name)
+  if #named == 0 then return nil end
+  if #named > 1 then
+    local where = {}
+    for i, m in ipairs(named) do where[i] = "'" .. m.address .. "'" end
+    error(tostring(#named) .. " layers are already named '" .. name .. "' (at " ..
+          table.concat(where, ", ") .. "), so which one this effect should go into is " ..
+          "ambiguous. Pass new_layer with a different name, or rename or remove_layer " ..
+          "the extras first.", 0)
   end
-  scan(spr.layers)
-  if found == nil then return nil end
+  local found = named[1].layer
 
   if found.properties(EFFECT_NS)[EFFECT_MARK] ~= true then
     error("A layer named '" .. name .. "' already exists in this sprite and was not " ..
@@ -578,7 +586,7 @@ local function effect_layer_for(spr, below, name, framenum)
           "is there. Pass new_layer with a different name, or remove_layer the old one " ..
           "first.", 0)
   end
-  if found.stackIndex ~= below.stackIndex - 1 then
+  if found.parent ~= below.parent or found.stackIndex ~= below.stackIndex - 1 then
     error("The layer named '" .. name .. "' is no longer directly below '" ..
           below.name .. "', so an effect written into it would not sit where this tool " ..
           "places one. Move it back, or pass new_layer with a different name.", 0)
@@ -949,10 +957,14 @@ def cast_shadow(
         error("ground_layer '" .. gl.name .. "' is a group layer; name the layer that " ..
               "actually holds the floor's pixels.", 0)
       end
-      -- Compared by name, not by identity: the two arguments can name the same layer by
-      -- different routes (a name on one side and a stack index on the other), and the
-      -- Python-side check only catches the case where the two strings match.
-      if gl.name == subject.name then
+      -- Compared by identity: the two arguments can name the same layer by different
+      -- routes (a name on one side, a stack index or an address on the other), and the
+      -- Python-side check only catches the case where the two strings match. Names are
+      -- no test, since two layers may share one (#305). `==` on two Layer objects is
+      -- identity in Aseprite's Lua, measured on 1.3.18: the same layer fetched twice
+      -- compares equal although the two userdata are not rawequal, and two layers with
+      -- one name compare unequal.
+      if gl == subject then
         error("ground_layer resolves to the subject layer itself ('" .. gl.name ..
               "'), so the shadow would be clipped to the shape casting it. Name the " ..
               "layer holding the ground instead.", 0)
@@ -1590,65 +1602,27 @@ def remove_stray_pixels(
 ) -> dict:
     """Replace pixels that have no neighbour of their own colour with the colour around them.
 
-    A stray pixel is one whose eight neighbours are all a different colour. They are what
-    a shading pass leaves behind at a band boundary, and at any zoom they read as dirt
-    rather than as texture.
-
-    This is not the inverse of `assess_sprite`'s `isolated_pixels`, which counts a pixel
-    with no same-colour neighbour above, below or to either side and so counts every
-    pixel of a diagonal dither. The strays here are the subset of those with no
-    same-colour neighbour diagonally either, so on dithered art this can report nothing
-    replaced while that count stays high, and that is the dither being left alone.
-
-    Each stray takes the most common colour among its opaque neighbours, so **no new
-    colour can appear**: the result uses a subset of the colours already there, and art on
-    a ramp stays on it. Transparent pixels are left alone, so the silhouette does not
-    change.
-
-    A stray with no opaque neighbour at all has no colour to take, so by default it is
-    skipped: inventing one would be drawing rather than cleaning. That is the right answer
-    inside the art and the wrong one for the commonest dirt an effects pass leaves, which
-    is a lone pixel *outside* the art on empty canvas. `erase_isolated` is for that.
+    A stray is a pixel whose eight neighbours are all a different colour. Each takes the
+    most common colour among its opaque neighbours, so **no new colour appears** and art
+    on a ramp stays on it. Transparent pixels are left alone, so the silhouette does not
+    change. A pixel whose only same-colour neighbour is diagonal is dither and is left
+    alone, so `assess_sprite`'s `isolated_pixels` (counted orthogonally) can stay high
+    on dithered art after this reports nothing replaced. A stray with no opaque
+    neighbour has no colour to take and is skipped unless `erase_isolated`.
 
     Args:
-        protect: Colours never to replace. A one-pixel eye highlight or a specular dot is
-            a stray by this definition and is meant to be there, so name its colour. Also
-            keeps a cluster `erase_isolated` would otherwise erase, if the colour is in it.
-        erase_isolated: Erase a cluster that stands clear of everything else instead of
-            skipping it. **Opt-in, because this changes the silhouette**, which is the one
-            thing the tool otherwise never does: a one-pixel spark, a floating highlight,
-            the dot of an "i" drawn as its own element and a dither sparser than a
-            checkerboard are all clusters by this rule and are all meant to be there. What
-            it erases is reported as `erased`, apart from `replaced`, for the same reason.
-        min_cluster: How many pixels a detached cluster may have and still count as dirt.
-            1, the default, is a lone pixel, which is all "isolated" means by itself; 2
-            catches the two-pixel speck these passes usually leave, where neither pixel is
-            isolated because each has the other for company. Capped low, and the refusal
-            names the cap: past a handful of pixels a thing standing clear of the artwork
-            is a mark somebody drew. Only means anything with `erase_isolated`, and is
-            refused without it rather than ignored.
+        protect: Colours never to replace: name the colour of a one-pixel eye highlight
+            or specular dot. Also keeps a cluster `erase_isolated` would erase.
+        erase_isolated: Erase clusters of opaque pixels (8-connected) with nothing but
+            transparency around them, such as a lone speck on empty canvas. **Opt-in: it
+            changes the silhouette**, and a spark, a floating highlight or the dot of an
+            "i" is such a cluster too. Reported as `erased`, apart from `replaced`.
+        min_cluster: The largest detached cluster that counts as dirt: 1 (default) is a
+            lone pixel, 2 also catches a two-pixel speck. Capped low (the refusal names
+            the cap), and refused without `erase_isolated`.
 
-    Erasure is decided over clusters of **opaque** pixels, connected in all eight
-    directions, that have nothing but transparency around them. That is what makes it safe
-    at any `min_cluster`: the artwork is connected to itself, so it is never a cluster, and
-    only something standing clear of it can go. It is also why the two halves of this tool
-    barely meet: a cluster touches no other opaque pixel, so nothing else's replacement can
-    be reading a colour off one. Where they do meet, erasing wins, since recolouring dirt
-    on its way out is work with no result.
-
-    A pixel whose only same-colour neighbour is **diagonal** is part of a dither pattern,
-    not dirt, and is left alone. `assess_sprite` counts isolation orthogonally, which is
-    the stricter reading, so a dithered sprite still reports some `isolated_pixels` after
-    this has run and that count is the dithering rather than anything to fix.
-
-    This is not Aseprite's own Despeckle, which is a median filter: that one averages
-    neighbourhoods, introduces colours that were not in the palette, and on a measured
-    test left *more* stray pixels than it found. This changes only the pixels that are
-    strays, and only to colours already next to them.
-
-    Returns how many were replaced, so a second call can be skipped when it says 0. With
-    `erase_isolated` it also returns `erased` and `erased_clusters`, which are absent
-    otherwise: a count of work nobody asked for reads as a finding.
+    Returns `replaced` (0 means a second call is not needed); with `erase_isolated`,
+    also `erased` and `erased_clusters`.
     """
     min_cluster = check_count(
         "min_cluster", min_cluster, MAX_STRAY_CLUSTER, minimum=1,
@@ -1938,57 +1912,36 @@ def normalize_edge_runs(
 ) -> dict:
     """Even out the run lengths along a silhouette's diagonals, conservatively.
 
-    A hand-drawn diagonal is built from runs of consistent length: a 1:2 slope is two
-    pixels, two pixels, two pixels, held steady, and broken only on purpose. A generated
-    one wanders, runs of 3, 1, 2, 1, 4 where a person would have drawn 2, 2, 2, 2, and
-    that wander is the most recognisable tell in generated pixel art, ahead of both colour
-    and shading. `assess_sprite` already counts it as `jaggy_corners`, which on a boundary
-    stepping one way is exactly the number of steps; this is what to do about the count
-    when the wander is a lone short run. It is not a fix for every jagged-corner reading:
-    consecutive one-pixel runs are declined, so a sawtooth edge that steps out and back a
-    pixel at a time can fire that reading and leave this with nothing to merge.
+    A drawn diagonal holds its run lengths steady (2, 2, 2 for a 1:2 slope); a generated
+    one wanders (3, 1, 2, 1, 4). This merges a run of **exactly one**, with a run of at
+    least two on either side, stepping the same way by one pixel each side, into the
+    neighbour further out: one pixel painted in the colour beside it. Consecutive
+    one-pixel runs are declined, so a sawtooth that fires `assess_sprite`'s
+    `jaggy_corners` may leave this nothing to merge. Everything left alone is counted
+    under `kept` by the rule that stopped it:
 
-    What it changes is narrow on purpose: a run of **exactly one**, with a run of at least
-    two on either side, stepping the same way on both sides, by exactly one pixel each
-    time. That run is merged into whichever neighbour lies further out, which paints one
-    pixel in the colour of the pixel beside it. Everything else is left alone and counted
-    under `kept`, so a pass that declines to touch something says which rule stopped it:
+    * `diagonal`: next to another one-pixel run (a 1:1 diagonal, already even);
+    * `feature`: further out or in than both neighbours, a spike or notch someone drew;
+    * `step`: a step of more than one pixel either side, a change of slope;
+    * `thin`: the mass behind the edge is thinner than `min_span`;
+    * `no_gain`: the merge would not lower the jagged-corner count.
 
-    * `diagonal`: the run sits next to another one-pixel run, so this is a 1:1 diagonal,
-      already the most even edge there is;
-    * `feature`: the run is further out, or further in, than both its neighbours. That is a
-      spike or a notch, a local extremum, and somebody drew it: a horn, a finger, a chip
-      in the stone;
-    * `step`: the step either side is more than one pixel, so this is a change of slope;
-    * `thin`: the edge belongs to something thinner than `min_span`, where adding a pixel
-      reshapes the feature instead of smoothing its edge;
-    * `no_gain`: the merge would not lower the jagged-corner count, measured over the four
-      2x2 windows the one new pixel can change.
-
-    Because it only ever adds a pixel, and only ever a value the boundary already held
-    somewhere else, **the silhouette's extent cannot move and nothing can be eaten**. Both
-    are checked rather than promised: a plan whose bounding box differs from the
-    original's is refused and nothing is written.
+    It only adds pixels in colours the boundary already holds, so the silhouette's
+    extent cannot move and nothing is eaten; a plan that would change the bounding box
+    is refused and nothing is written.
 
     Args:
-        min_span: How thick the mass behind an edge has to be before its edge is treated
-            as an edge, measured as the unbroken run of drawn pixels inward from the
-            boundary. The default of 3 is the smallest value at which the added pixel is a
-            minority of what it joins. Raise it to protect thin limbs; 2 is the floor.
+        min_span: How thick the mass behind an edge must be (the unbroken run inward
+            from the boundary) for its edge to be evened. Default 3; raise it to protect
+            thin limbs; 2 is the floor.
         layer: The layer whose silhouette is read and written (default: top layer).
         frame: Target frame, 1-based.
 
-    Returns `jaggy_corners_before` and `jaggy_corners_after` every call, so the claim is in
-    the result rather than in this docstring, along with `runs_merged` and `by_side`. A
-    pass with nothing to merge is **refused**, and the refusal carries the tally above: a
-    silhouette this cannot improve is the normal case for art that was drawn by hand.
-
-    Two Aseprite launches, one to read the silhouette and one to paint: the decision about
-    which runs are stumbles is arithmetic over the whole shape, and the shape is only
-    knowable with the file open. The read ignores any active selection, because the
-    geometry is a fact about the whole silhouette, while the write honours it like every
-    other drawing tool. When the mask refuses some of the planned pixels, the after figure
-    is withheld rather than reported against a shape that was not painted.
+    Returns `jaggy_corners_before`, `jaggy_corners_after`, `runs_merged` and `by_side`.
+    A pass with nothing to merge is **refused**, with the `kept` tally: that is the
+    normal case for art drawn by hand. The silhouette is read ignoring any selection;
+    the write honours it, and when the selection blocks planned pixels the after figure
+    is withheld.
     """
     src = resolve_path(filename)
     measured = run_lua(_SILHOUETTE_LUA, {

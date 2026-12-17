@@ -1,0 +1,11 @@
+{
+  "schema_version": "aseprite_master.client_capability.v1",
+  "client": "codex",
+  "skill_discovered": false,
+  "mcp_connected": false,
+  "mcp_health_ok": false,
+  "workspace_accessible": false,
+  "image_preview_visible_to_model": false,
+  "tools_present": [],
+  "notes": "Este reporte es una declaración, NO prueba de conectividad ni de calidad de arte"
+}

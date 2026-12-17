@@ -53,6 +53,9 @@ GROUPS = [
     ("workflow", "Workflows (high-level scaffolding)"),
     ("asset_spec", "Asset spec (declarative build)"),
     ("batch", "Batch operations"),
+    ("pgf_master", "PGF procedural worlds, characters, NPCs, monsters & SFX"),
+    ("master_skill", "MasterSkill v4.0 guidance & manifest QA"),
+    ("aseprite_native", "Aseprite official API, CLI batch & native commands"),
     ("gui", "GUI companion mode"),
     ("health", "Health & self-test"),
 ]

@@ -2,12 +2,12 @@
 
 ## Supported versions
 
-Security fixes target the latest released `0.10.x` line and `main`. Older tags are not
+Security fixes target the latest released `0.11.x` line and `main`. Older tags are not
 patched; upgrade to the newest release. This line is part of the policy rather than a
 changelog entry, so it moves with each minor release: it still said `0.9.x` after
 v0.10.0 shipped, which left a reader unable to tell which line was actually patched.
 
-`main` is ahead of the latest release (v0.10.0 has 152 tools and `main` has 165), and a
+`main` is ahead of the latest release (v0.11.0 has 165 tools and `main` has 181), and a
 fix lands on `main` first. To have a fix before the next release, run `main`; to stay on
 the release, pin it. [README: Release versus main](README.md#release-versus-main)
 
@@ -68,6 +68,22 @@ a file you do not trust into the workspace as handing it to that parser.
     such a path without complaint, so on the newest interpreter the project supports the
     guard had already stopped holding. It is now a check of its own rather than a
     standard-library implementation detail.
+  - **Names that Aseprite expands.** Aseprite fills placeholders such as `{layer}` and
+    `{tag}` into any filename it saves to, with names stored in the sprite and after the
+    path has been checked. A layer called `../../../../x` therefore made an ordinary
+    `export_png` write outside the workspace. The server never hands Aseprite a filename
+    containing a brace: `export_frames`, `export_layers`, `export_tags` and
+    `aseprite_cli_batch` expand their pattern in Python (`core.exportplan`) and put every
+    resulting path through the sandbox and the no-clobber check, `lua_path` and every
+    single-file output refuse `{` and `}`, and `run_cli` refuses them in every argument
+    except a layer or tag name given directly to a name flag, which Aseprite does not
+    expand.
+  - **Aseprite is started without `ANTHROPIC_*` environment variables.** It has no use for
+    an API credential, and its extensions run in batch mode too.
+  - **`app.command` is allowlisted.** `aseprite_run_command` runs only commands that edit
+    the open document. `app.command` also holds `RunScript` (arbitrary Lua), `Launch`, and
+    commands that read or write any path handed to them, none of which passes through
+    `config.resolve`, so anything not on the list is refused.
   - **What containment cannot see: hard links.** The check canonicalises with
     `.resolve()` and then tests containment, which is what catches a symlink or a
     junction aimed out of the workspace. A **hard link** is not that kind of indirection:
@@ -90,8 +106,7 @@ a file you do not trust into the workspace as handing it to that parser.
 - **No-clobber output (v0.6.1+, completed in v0.8.0).** Every output-writing tool refuses
   to overwrite an existing file unless `overwrite=True`; multi-file exports validate every
   target before writing any of them. Pattern exports (`frames/walk_{frame}.png`) are
-  expanded by Aseprite itself, so they are checked against everything the pattern could
-  match. `export_minecraft_texture` was the last exception to the "validate every target
+  expanded by the server into the literal list of files, and each one is checked. `export_minecraft_texture` was the last exception to the "validate every target
   first" half: it wrote the PNG and only then checked the `.png.mcmeta` sidecar, leaving
   half a texture behind when the sidecar was the conflict. (Through v0.7.0, six tools
   bypassed this and wrote silently: `export_layer`,

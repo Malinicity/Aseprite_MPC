@@ -109,6 +109,47 @@ _PIXEL_WRITE_LUA = """
     """
 
 
+# A character map, decoded here rather than expanded into one table entry per pixel in
+# Python. That expansion cost 62 to 73 bytes of script per map character (4.26 MB and
+# 1.25 s for a 256x256, most of it spent building and parsing the literal); the rows are
+# now sent as strings and read with `string.byte`. Every pixel still goes through
+# `img_set` in the same row-major order as before, so the selection mask, the clipping and
+# the written and clipped counters are exactly what the per-pixel list produced.
+# `ARG.rows` are the map re-encoded by `core.pixelmap.encode`: `ARG.cell` characters per
+# pixel from `ARG.alphabet`, and `ARG.palette` maps a code to its colour (absent: leave the
+# pixel alone). With one character per pixel the code is the byte itself.
+_MAP_WRITE_LUA = """
+    local pal = {}
+    for code, c in pairs(ARG.palette) do pal[code] = to_pixel(spr, c) end
+    local byte = string.byte
+    local cell, ox, oy = ARG.cell, ARG.x, ARG.y
+    if cell == 1 then
+      for r, row in ipairs(ARG.rows) do
+        local y = oy + r - 1
+        for i = 1, #row do
+          local px = pal[byte(row, i)]
+          if px ~= nil then img_set(img, ox + i - 1, y, px) end
+        end
+      end
+    else
+      local alphabet, digit = ARG.alphabet, {}
+      for i = 1, #alphabet do digit[byte(alphabet, i)] = i - 1 end
+      local base = #alphabet
+      for r, row in ipairs(ARG.rows) do
+        local y = oy + r - 1
+        local col = 0
+        for i = 1, #row, cell do
+          local n = 0
+          for j = i, i + cell - 1 do n = n * base + digit[byte(row, j)] end
+          local px = pal[n]
+          if px ~= nil then img_set(img, ox + col, y, px) end
+          col = col + 1
+        end
+      end
+    end
+    """
+
+
 @_geometry_tool
 def draw_pixels(
     filename: str,
@@ -163,42 +204,43 @@ def draw_pixel_map(
     layer: str | None = None,
     frame: int = 1,
 ) -> dict:
-    """Draw from a character grid, one character per pixel: the way pixel art is authored.
+    """Draw from a character grid, one character per pixel. Every row must be exactly as
+    long as the others: count each row's characters before sending.
 
-    This is the write side of `get_pixels(format="map")` and takes exactly the shape that
-    returns, a `legend` plus one string per row, so a read, an edit and a write
-    round-trip. Until this existed the server could *show* a caller per-pixel intent and
-    could not receive it: the only way to author a figure was a list of
-    `{"x", "y", "color"}` dictionaries, one per pixel.
+    A cell whose character is `"."`, or whose legend value is `"transparent"`, is **left
+    alone, not erased**: whatever is already on the layer there stays. To erase pixels in
+    a map, give a character the colour `"#00000000"` (zero alpha); those cells are set to
+    transparent. To start from nothing, clear the layer first (`clear_layer`).
 
-    That asymmetry shaped the art it produced, which is the real reason this is here. A
-    caller reaching for a thousand-entry dictionary list does not write a thousand
-    considered pixels, it writes a formula that emits them, and a formula produces smooth
-    monotone surfaces. Hand-placed pixel art is the opposite of that: a highlight nudged
-    two pixels off the geometric centre, an outline that thickens on the shadow side,
-    three pixels clustered to imply a chip in the stone. A grid is the notation those
-    decisions can be written in, and it is about a tenth the size: a 16x16 of three
-    colours is roughly 3,400 characters as dictionaries and 350 as a map.
+    It takes exactly the shape `get_pixels(format="map")` returns, a `legend` plus one
+    string per row, so a read, an edit and a write round-trip. A grid is the place to
+    write hand-placed decisions (a nudged highlight, an outline thicker on the shadow
+    side) that a formula or a coordinate list would smooth away.
 
     Args:
         rows: One string per row, one character per pixel, **every row the same length**.
             A ragged map is refused rather than padded, because padding would shift every
-            pixel after the short row.
-        legend: Symbol to colour, as `{"a": "#1b2b4a", "b": "red"}`. `"."` means leave
-            that pixel alone and needs no entry; any other character can say the same
-            with the value `"transparent"`, which is what the read side emits. A
-            character the legend does not define is **refused**, not skipped: a typo in a
-            grid would otherwise paint nothing and report success.
+            pixel after the short row; the refusal names every row that is long or short.
+        legend: Symbol to colour, as `{"a": "#1b2b4a", "b": "red", "x": "#00000000"}`.
+            `"."` needs no entry and leaves its pixel alone, as does any character given
+            `"transparent"` (what the read side emits); `"#00000000"` erases. A character
+            the legend does not define is **refused**, not skipped: a typo in a grid
+            would otherwise paint nothing and report success.
         x, y: Where the map's top-left corner lands on the canvas. Defaults to the
             canvas origin.
         layer: Target layer name or 1-based index (default: top layer).
         frame: Target frame, 1-based (default 1).
 
-    Transparent cells are left untouched rather than erased, so a map can be stamped over
-    existing art; clear the layer first if you want the map to be the whole of it.
-
     Returns the usual write counters plus `map_width`, `map_height`,
-    `pixels_transparent` (cells deliberately left alone) and `colors_used`.
+    `pixels_transparent` (cells left alone) and `colors_used`.
+
+    **Size.** The map costs one character per pixel in the call itself, so it suits a
+    sprite up to about 128x128 (16,384 characters); one call draws at most 65,536 pixels,
+    and a bigger map is refused with a suggestion to split it into bands. For larger work:
+    author it small and enlarge it with `scale_sprite` (`method="nearest"` keeps the
+    pixels square); build repeating ground from tiles (`create_tileset_project`,
+    `paint_tile_pixels`, `set_tiles`); and for a symmetric subject draw one half and copy
+    it across with `mirror_layer`, or place mirrored pixels with `draw_symmetric_pixels`.
     """
     return _write_map(filename, rows, legend, x=x, y=y, layer=layer, frame=frame)
 
@@ -215,22 +257,26 @@ def _write_map(filename, rows, legend, *, x, y, layer, frame, ramp=None):
     tones banding onto one palette entry merges two planes into one, and nothing in the
     picture or the counts would say so.
     """
-    plan = pixelmap.expand(rows, legend, int(x), int(y))
+    plan = pixelmap.encode(rows, legend)
     args = {
         "src": lua_path(resolve_path(filename)),
         "layer": layer,
         "frame": int(frame),
-        "color": None,
+        "x": int(x),
+        "y": int(y),
+        "rows": plan["rows"],
+        "cell": plan["cell"],
+        "alphabet": pixelmap.CODE_ALPHABET,
         # Colours are parsed here rather than in `core.pixelmap`, which stays free of
-        # anything that knows what a colour is.
-        "pixels": [{"x": p["x"], "y": p["y"], "c": parse_color(p["color"])}
-                   for p in plan["pixels"]],
+        # anything that knows what a colour is; once per colour, in the order the map
+        # first uses each, so a colour that does not parse is refused as before.
+        "palette": {code: parse_color(colour) for code, colour in plan["palette"].items()},
     }
     if ramp is None:
-        result = _draw(args, _PIXEL_WRITE_LUA)
+        result = _draw(args, _MAP_WRITE_LUA)
     else:
         args["ramp"] = [parse_color(entry) for entry in ramp]
-        result = run_ramp_lua(_OPEN + _PIXEL_WRITE_LUA + _CLOSE, args)
+        result = run_ramp_lua(_OPEN + _MAP_WRITE_LUA + _CLOSE, args)
     result["map_width"] = plan["width"]
     result["map_height"] = plan["height"]
     result["pixels_transparent"] = plan["transparent"]

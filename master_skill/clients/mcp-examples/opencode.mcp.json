@@ -1,0 +1,23 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "aseprite": {
+        "type": "local",
+        "command": [
+          "uv",
+          "--directory",
+          "C:/SET_ME/aseprite-mcp",
+          "run",
+          "aseprite-mcp"
+        ],
+        "environment": {
+          "ASEPRITE_PATH": "C:/SET_ME/Aseprite/Aseprite.exe",
+          "ASEPRITE_MCP_WORKSPACE": "C:/SET_ME/AsepriteWorkspace",
+          "ASEPRITE_MCP_ALLOW_ABSOLUTE": "0"
+        },
+        "codemode": true
+      }
+    }
+  }
+}

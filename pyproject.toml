@@ -25,6 +25,7 @@ classifiers = [
 ]
 dependencies = [
     "mcp[cli]>=2.3.0",
+    "numpy>=2.0.0",
     "pillow>=12.3.0",
     # Present already as an mcp dependency; declared because the tool layer imports it
     # directly (BeforeValidator, to normalize an argument before its schema validates).
@@ -57,6 +58,8 @@ markers = [
 line-length = 110
 target-version = "py310"
 src = ["src", "tests", "scripts"]
+# Vendored from PGF Master Lab in its own (dense) style; linted upstream, not here.
+extend-exclude = ["src/pgf", "src/art_library"]
 
 [tool.ruff.lint]
 select = [
@@ -90,4 +93,8 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/aseprite_mcp"]
+packages = ["src/aseprite_mcp", "src/pgf", "src/art_library"]
+
+# The MasterSkill tools read these at runtime, so they have to travel with the package.
+[tool.hatch.build.targets.wheel.force-include]
+"master_skill" = "aseprite_mcp/_master_skill"

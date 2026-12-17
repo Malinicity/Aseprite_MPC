@@ -1,0 +1,8 @@
+[mcp_servers.aseprite]
+command = "uv"
+args = ["--directory", "C:/SET_ME/aseprite-mcp", "run", "aseprite-mcp"]
+startup_timeout_sec = 30
+[mcp_servers.aseprite.env]
+ASEPRITE_PATH = "C:/SET_ME/Aseprite/Aseprite.exe"
+ASEPRITE_MCP_WORKSPACE = "C:/SET_ME/AsepriteWorkspace"
+ASEPRITE_MCP_ALLOW_ABSOLUTE = "0"

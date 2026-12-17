@@ -1,0 +1,78 @@
+{
+  "schema_version": "aseprite_master.style_bible.v1",
+  "project": "replace_with_project",
+  "revision": "0.1-draft",
+  "style_profile": "snes_hd",
+  "native_game_resolution": {
+    "width": 320,
+    "height": 180
+  },
+  "art_pixel_metric": "1 source pixel = 1 project pixel unless documented",
+  "tile_size_px": 16,
+  "view": "top_down_three_quarter",
+  "camera": {
+    "pixel_snap": true,
+    "pixel_filter": "nearest",
+    "testing_zoom": [
+      1,
+      2,
+      4
+    ]
+  },
+  "character_scale": {
+    "player_target_height_px": 64,
+    "player_collision_foot_anchor": "center_bottom"
+  },
+  "palette": {
+    "master_hex": [],
+    "ramp_roles": [
+      "outlines",
+      "skin",
+      "cloth",
+      "organic",
+      "stone",
+      "metal",
+      "emissive"
+    ],
+    "reserved_accents": [],
+    "background_value_policy": "background lower contrast than interactables"
+  },
+  "lighting": {
+    "direction": "top_left",
+    "mode": "painted",
+    "night_variant": false
+  },
+  "outlines": {
+    "policy": "selective_colored",
+    "target_thickness_px": 1
+  },
+  "biomes": [],
+  "calibration_assets": [
+    "hero_4dir",
+    "quadruped",
+    "tile_3x3",
+    "terrain_5x5",
+    "tree",
+    "interactive_prop",
+    "in_game_scene"
+  ],
+  "acceptance": {
+    "qa_contact_sheet_required": true,
+    "art_director_review_required": true,
+    "godot_test_required": true,
+    "unity_test_required": true
+  },
+  "source_references": [],
+  "engine_targets": [
+    "godot4",
+    "unity6"
+  ],
+  "unity6": {
+    "render_pipeline": "urp2d",
+    "editor_branch": "6000.6",
+    "pixels_per_unit": 16,
+    "pixel_perfect_camera": "URP integrated",
+    "normal_map_policy": "selective_on_feature_assets",
+    "tilemap_rule_tiles": "explicit_adaptation"
+  }
+}

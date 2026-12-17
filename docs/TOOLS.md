@@ -1,6 +1,6 @@
 # Aseprite MCP Tool Reference
 
-Auto-generated from the live tool registry by `scripts/gen_tool_docs.py`. **165 tools.**
+Auto-generated from the live tool registry by `scripts/gen_tool_docs.py`. **181 tools.**
 
 Colours accept `#RRGGBB`, `#RRGGBBAA`, `r,g,b`, `r,g,b,a`, `index:N`, or a name (black, white, red, green, blue, yellow, cyan, magenta, transparent, …). Frames are 1-based; palette indices are 0-based. Relative paths resolve inside the workspace.
 
@@ -19,7 +19,7 @@ Colours accept `#RRGGBB`, `#RRGGBBAA`, `r,g,b`, `r,g,b,a`, `index:N`, or a name 
 - [Selections](#selections) (6)
 - [Effects & colour adjustments](#effects--colour-adjustments) (14)
 - [Text](#text) (1)
-- [Tilemaps](#tilemaps) (8)
+- [Tilemaps](#tilemaps) (9)
 - [Image stamping](#image-stamping) (3)
 - [Palette](#palette) (15)
 - [Slices](#slices) (4)
@@ -31,6 +31,9 @@ Colours accept `#RRGGBB`, `#RRGGBBAA`, `r,g,b`, `r,g,b,a`, `index:N`, or a name 
 - [Workflows (high-level scaffolding)](#workflows-high-level-scaffolding) (9)
 - [Asset spec (declarative build)](#asset-spec-declarative-build) (4)
 - [Batch operations](#batch-operations) (1)
+- [PGF procedural worlds, characters, NPCs, monsters & SFX](#pgf-procedural-worlds-characters-npcs-monsters--sfx) (9)
+- [MasterSkill v4.0 guidance & manifest QA](#masterskill-v40-guidance--manifest-qa) (2)
+- [Aseprite official API, CLI batch & native commands](#aseprite-official-api-cli-batch--native-commands) (4)
 - [GUI companion mode](#gui-companion-mode) (2)
 - [Health & self-test](#health--self-test) (1)
 
@@ -238,80 +241,53 @@ Auto-crop the canvas to the bounding box of all non-transparent content
 
 Measure the drawing itself and say what is worth fixing.
 
-`get_sprite_info` says what a sprite contains and `render_preview` returns a picture
-a text-only model cannot read. This answers the question in between: is the art any
-good, in the ways that can be counted.
+Reports the colours in use and roughly how many ramps they form; pixels with no
+neighbour of their own colour above, below or beside them (noise; a diagonal dither
+counts too, and `remove_stray_pixels` leaves it alone); jagged corners on diagonals
+(which `normalize_edge_runs` may decline, as it does a sawtooth of one-pixel runs);
+the drawn bounding box, how much of the canvas it fills, whether it is centred, and
+how far the silhouette is from its own mirror. And five readings of *form*:
 
-Reports how many colours are in use and roughly how many ramps they form, pixels with
-no neighbour of their own colour above, below or to either side (noise, though a
-diagonal dither counts too and `remove_stray_pixels` rightly leaves it alone), jagged
-corners on diagonals (which `normalize_edge_runs` may decline, as it does a sawtooth
-of consecutive one-pixel runs), the drawn bounding box, how much of the canvas it
-fills, whether it sits centred, and how far the silhouette is from its own mirror.
+* `row_structure`: drawn rows with background between two parts of the silhouette,
+  rows that are one run across most of the width, and the widest run.
+* `edge_contact`: drawn pixels on the canvas border, where a silhouette is cut off.
+* `tone_shares`: the most-used colour and its share; one tone over a large share is
+  a fill, not a form.
+* `separator`: the share of the darkest colour and how dark it is (the keyline).
+* `ramp_chroma`, with a `ramp`: its hue span, its saturation floor and how many steps
+  are too grey for hue to show. The floor is HLS saturation, the scale
+  `generate_ramp`'s `chroma` takes (#ff8080 reads 1.00, not HSV's 0.50).
 
-It also reports five things about whether the drawing has *form*, which were added
-because every measurement above passed on a figure that read as one grey slab:
+Silhouette and form readings are withheld for art that fills its canvas and for art
+of fewer than three colours.
 
-* `row_structure`: how many drawn rows have background between two parts of the
-  silhouette, how many are a single run across most of the width, and the widest run.
-  A creature reads because air cuts between its limbs, and nothing else here notices
-  when it does not.
-* `edge_contact`: drawn pixels sitting on the canvas border, where a silhouette is cut
-  off and cannot take an outline.
-* `tone_shares`: the most-used colour and what share of the drawing it covers. One
-  tone over a large share of a surface is a fill, not a form.
-* `separator`: what share of the drawing is its darkest colour, and how dark that is.
-  In this medium the dark keyline is structural rather than a fallback.
-* `ramp_chroma`, when a `ramp` is declared: its hue span, its saturation floor, and
-  how many of its steps are below the chroma at which hue is visible at all. The
-  floor is an HLS saturation, the same scale `generate_ramp`'s `chroma` takes, and
-  not the HSV saturation a colour picker shows: #ff8080 reads 1.00 here and 0.50
-  there. A ramp
-  interpolated between two endpoints on opposite sides of the colour wheel routes
-  through the neutral axis, so it can rotate hue a long way and render as greys.
-
-The silhouette and form readings are withheld for art that fills its canvas (a scene
-has no silhouette) and for art using fewer than three colours (a flat shape is not a
-surface without form), because a reading that cannot be acted on is noise.
-
-Each measurement that is worth acting on comes back with a line saying why, so the
-numbers do not have to be interpreted. Every line is in `readings`, and each is also
-in exactly one of `defects` or `observations`, in the same order. A *defect* is a
-reading that scored as a fault against sprites known to be good and bad (an absent
-keyline on a figure of several masses, or a pixel off a declared ramp), and it is
-what `export_game_asset_bundle` refuses on. Everything else, including the palette,
-ramp, colour-vision and tiling notes, is an *observation*: worth a look, not a
-verdict. Neither tier says the art is good.
+Each reading worth acting on comes with a line saying why. Every line is in
+`readings` and in exactly one of `defects` or `observations`, in the same order. A
+*defect* (an absent keyline on a figure of several masses, a pixel off a declared
+ramp) is what `export_game_asset_bundle` refuses on; everything else is an
+*observation*, worth a look and not a verdict. Neither says the art is good.
 
 Args:
-    ramp: Declare the ramp the art should be on and the report adds palette
-        conformance: the fraction of drawn pixels sitting exactly on it. This is the
-        measurement that separates shading from filtering, and it is omitted rather
-        than reported as a meaningless 1.0 when no ramp is given. On an **indexed**
-        sprite the readings also say how much of the ramp the palette can actually
-        hold, because conformance cannot see a ramp step that collapsed onto its
-        neighbour: the colour it collapsed to is still on the ramp, so banded
-        shading still scores 1.0.
-    check_tiling: For a tile, also measure how much worse the wrapping edge looks
-        than the interior, per axis. Near 1.0 wraps; much above 1.0 has a seam.
+    ramp: The ramp the art should be on; adds the fraction of drawn pixels exactly
+        on it (omitted without a ramp). On an **indexed** sprite it also says how
+        much of the ramp the palette can hold: a step that collapsed onto its
+        neighbour still scores as on the ramp.
+    check_tiling: For a tile, how much worse the wrapping edge looks than the
+        interior, per axis. Near 1.0 wraps; well above 1.0 has a seam.
     layer: Measure one layer instead of the flattened frame.
-    standing: Say that the subject is a figure standing on its feet, and the report
-        adds whether its mass sits over them: the signed margin between the mass
-        centroid and the support base. There is no sensible answer for an item, a
-        tile or a scene, so this is asked for rather than guessed.
-    check_cvd: Also re-measure the drawing through red-green and blue-yellow colour
-        vision deficiency, and report where two colours that are distinct to most
-        viewers collapse into one. Off by default because it is the one measurement
-        here that costs about half again as much as everything else at the size cap.
-    subject: "character" (the default) or "prop". The limb and keyline readings
-        find several masses in a waist, which on a vase, a lantern or a bottle is the
-        object's shape; "prop" drops those readings, so an object is not told to
-        separate limbs it does not have or refused for a keyline between masses it
-        does not have. Everything else is judged the same, off-ramp pixels and
-        canvas-border contact included. Anything else is refused before launch.
+    standing: The subject is a figure standing on its feet: adds the signed margin
+        between its mass centroid and its support base.
+    check_cvd: Also measure through red-green and blue-yellow colour vision
+        deficiency and report colours that collapse into one. Off by default: it
+        costs about half again as much.
+    subject: "character" (the default), "prop", "icon" or "tile". "prop" drops the
+        limb and keyline readings, which would read a vase's waist as separate masses;
+        "icon" is judged the same way. "tile" also drops the readings about filling,
+        centring and touching the canvas, and turns on `check_tiling`. Anything else
+        is refused.
 
-Reads the whole frame in one Aseprite launch. None of the pixels are returned, only
-the measurements, so this is cheap to call after every pass.
+One Aseprite launch; returns measurements only, no pixels, so it is cheap after
+every pass.
 
 | Parameter | Type | Required | Default |
 | --- | --- | --- | --- |
@@ -397,7 +373,13 @@ Args:
         `legend` of symbol to colour plus one string per row, which is around a
         tenth the size: a 16x16 icon of three colours costs roughly 3,400
         characters as rows and 350 as a map, and defects like a one-pixel offset
-        are visible in it at a glance.
+        are visible in it at a glance. More than 62 colours cannot be mapped, so
+        the result comes back as rows, with a `note` saying so.
+    legend: With format "map", the symbols to keep, as symbol to "#RRGGBB" or
+        "#RRGGBBAA": pass the legend an earlier read returned and each colour in it
+        keeps its symbol, so two reads can be compared character for character.
+        Colours not in it get unused symbols. The result's legend is this one plus
+        those.
 
 The region is capped at 64x64 (4096 pixels) per call to keep responses small, so
 read in tiles for bigger areas.
@@ -412,6 +394,7 @@ read in tiles for bigger areas.
 | `frame` | integer | no | 1 |
 | `layer` | string | no | _none_ |
 | `format` | string | no | rows |
+| `legend` | object | no | _none_ |
 
 
 ### `get_sprite_info`
@@ -434,7 +417,7 @@ _No parameters._
 
 ### `render_preview`
 
-Render a single frame to a PNG and return it as an image you can view.
+Render a frame, or several side by side, as an image you can view. Writes no file.
 
 Use this to *see* your work. frame is 1-based; scale enlarges small sprites
 (default 8x) so individual pixels are visible. A large sprite is shown at a lower
@@ -443,6 +426,12 @@ that is shown at 1x. A frame the sprite does not have is refused, not swapped fo
 another.
 
 Args:
+    frames: Several frames in one image, left to right in the order given, each
+        labelled with its number: `[1, 2, 3, 4]` shows a cycle at once, which is how
+        to look at an animation (do not export a sheet to look at it). Up to 16
+        frames; replaces `frame`. With `views`, each view is a row. A strip that
+        would pass 2048 px even at 1x is refused before anything is drawn; a list
+        of one frame is the same as `frame`.
     views: Show the frame several ways side by side, labelled, instead of in colour
         alone. Choose from "color"; "value", the frame in greys of each colour's own
         lightness, which shows whether the forms read without hue (a figure drawn in
@@ -458,6 +447,7 @@ Args:
 | `frame` | integer | no | 1 |
 | `scale` | integer | no | 8 |
 | `views` | array<string> | no | _none_ |
+| `frames` | array<integer> | no | _none_ |
 
 
 ## Layers
@@ -1519,42 +1509,43 @@ against what you asked for rather than trusting ok.
 
 ### `draw_pixel_map`
 
-Draw from a character grid, one character per pixel: the way pixel art is authored.
+Draw from a character grid, one character per pixel. Every row must be exactly as
+long as the others: count each row's characters before sending.
 
-This is the write side of `get_pixels(format="map")` and takes exactly the shape that
-returns, a `legend` plus one string per row, so a read, an edit and a write
-round-trip. Until this existed the server could *show* a caller per-pixel intent and
-could not receive it: the only way to author a figure was a list of
-`{"x", "y", "color"}` dictionaries, one per pixel.
+A cell whose character is `"."`, or whose legend value is `"transparent"`, is **left
+alone, not erased**: whatever is already on the layer there stays. To erase pixels in
+a map, give a character the colour `"#00000000"` (zero alpha); those cells are set to
+transparent. To start from nothing, clear the layer first (`clear_layer`).
 
-That asymmetry shaped the art it produced, which is the real reason this is here. A
-caller reaching for a thousand-entry dictionary list does not write a thousand
-considered pixels, it writes a formula that emits them, and a formula produces smooth
-monotone surfaces. Hand-placed pixel art is the opposite of that: a highlight nudged
-two pixels off the geometric centre, an outline that thickens on the shadow side,
-three pixels clustered to imply a chip in the stone. A grid is the notation those
-decisions can be written in, and it is about a tenth the size: a 16x16 of three
-colours is roughly 3,400 characters as dictionaries and 350 as a map.
+It takes exactly the shape `get_pixels(format="map")` returns, a `legend` plus one
+string per row, so a read, an edit and a write round-trip. A grid is the place to
+write hand-placed decisions (a nudged highlight, an outline thicker on the shadow
+side) that a formula or a coordinate list would smooth away.
 
 Args:
     rows: One string per row, one character per pixel, **every row the same length**.
         A ragged map is refused rather than padded, because padding would shift every
-        pixel after the short row.
-    legend: Symbol to colour, as `{"a": "#1b2b4a", "b": "red"}`. `"."` means leave
-        that pixel alone and needs no entry; any other character can say the same
-        with the value `"transparent"`, which is what the read side emits. A
-        character the legend does not define is **refused**, not skipped: a typo in a
-        grid would otherwise paint nothing and report success.
+        pixel after the short row; the refusal names every row that is long or short.
+    legend: Symbol to colour, as `{"a": "#1b2b4a", "b": "red", "x": "#00000000"}`.
+        `"."` needs no entry and leaves its pixel alone, as does any character given
+        `"transparent"` (what the read side emits); `"#00000000"` erases. A character
+        the legend does not define is **refused**, not skipped: a typo in a grid
+        would otherwise paint nothing and report success.
     x, y: Where the map's top-left corner lands on the canvas. Defaults to the
         canvas origin.
     layer: Target layer name or 1-based index (default: top layer).
     frame: Target frame, 1-based (default 1).
 
-Transparent cells are left untouched rather than erased, so a map can be stamped over
-existing art; clear the layer first if you want the map to be the whole of it.
-
 Returns the usual write counters plus `map_width`, `map_height`,
-`pixels_transparent` (cells deliberately left alone) and `colors_used`.
+`pixels_transparent` (cells left alone) and `colors_used`.
+
+**Size.** The map costs one character per pixel in the call itself, so it suits a
+sprite up to about 128x128 (16,384 characters); one call draws at most 65,536 pixels,
+and a bigger map is refused with a suggestion to split it into bands. For larger work:
+author it small and enlarge it with `scale_sprite` (`method="nearest"` keeps the
+pixels square); build repeating ground from tiles (`create_tileset_project`,
+`paint_tile_pixels`, `set_tiles`); and for a symmetric subject draw one half and copy
+it across with `mirror_layer`, or place mirrored pixels with `draw_symmetric_pixels`.
 
 Coordinates: (0, 0) is the top-left pixel. x grows right, y grows DOWN. A span given as
 position plus size covers x .. x + width - 1, so width is a count of pixels, not an
@@ -1995,6 +1986,11 @@ Outline a shape in colours drawn from its own ramp, not one flat colour.
 Pixel artists vary the outline: darker where the form turns away from the light,
 and often dropped entirely on the lit side so the shape breathes.
 
+This is the keyline, drawn after shading, not the silhouette the shading pass needs
+in order to have a form. Its pixels come from `ramp`, so a conformance check that
+requires the ramp still passes. `add_outline` with a colour off that ramp does not.
+`normalize_edge_runs` is a separate cleanup of an edge that is already there.
+
 Args:
     ramp: Colours darkest first. Outline pixels come from here.
     mode: "colormatched" takes each outline pixel from the adjacent interior colour
@@ -2146,69 +2142,53 @@ Shade a flat region as a lit form, using a ramp and a light direction.
 Turns a flat fill into a shaded one: an asymmetric terminator, a darker core away
 from the light, and optional rim light. Every output pixel comes from `ramp`.
 
-Scope this to one material. Shading a whole layer flattens materials together: a
-sword shaded in one pass turns steel, brass and leather into the same colours, where
-three scoped calls keep all three. Scope it by passing `base_color`, by making a
-selection first (`select_by_color` is the usual way), or both.
+Scope it to one material, with `base_color`, a selection first (`select_by_color`),
+or both: one pass over a sword turns steel, brass and leather into the same colours.
+It reads depth from the filled silhouette, so forms drawn as one flat shape (a head
+over a torso) shade as one mass; shade them as separate regions.
 
-What it cannot do: a distance field measures depth inside a silhouette, so it cannot
-invent form boundaries that are not in the outline. An overlapping head and torso
-drawn as one flat shape become one mass. Shade them as separate regions.
+"Outline" names three different operations. The silhouette, the filled shape this
+pass measures, has to exist before the shade. The keyline, a darker edge added for
+separation, comes afterwards (`outline_smart`, or `add_outline`).
+`normalize_edge_runs` only tidies an edge that already exists. A shading pass that
+runs after a keyline is on the sprite has to stay scoped with `base_color` or a
+selection: an unscoped pass treats the keyline as more of the fill and repaints it.
+A keyline whose colour is not on `ramp` then fails a palette-conformance check.
 
 Args:
     ramp: Colours darkest first, as from `generate_ramp`. Output uses only these.
     base_color: Only shade pixels near this colour. Defaults to every opaque pixel
-        in scope, which is usually what you want once a selection is active.
+        in scope.
     light_angle: Degrees. 0 is from the right, 90 from above, 135 from the upper
-        left, which is the conventional pixel-art key light.
+        left (the conventional key light).
     light_z: How much the light comes from the viewer, 0 to 1. Higher flattens the
         terminator and lights more of the form.
-    bulge: How rounded the form reads. 1.0 is sphere-like; lower is flatter, which
-        suits cloth and flat panels; higher exaggerates the curvature.
-    ambient: Floor brightness in shadow, 0 to 1. Pixel art rarely wants true black
-        in shadow, so this sits well above zero by default.
+    bulge: How rounded the form reads. 1.0 is sphere-like; lower is flatter (cloth,
+        panels); higher exaggerates the curvature.
+    ambient: Floor brightness in shadow, 0 to 1.
     rim: Light wrapping the edge away from the key, 0 to 1. A little reads as a
-        bounce; a lot reads as backlight.
-    bias: Shift the whole result along the ramp, in steps. Use this when the result
-        is uniformly a shade too dark or light, rather than re-tuning the lighting.
-    fill_angle: Degrees, a second light. Omitted by default, which leaves the result
-        exactly as it was before this argument existed. Set it opposite `light_angle`
-        for the fill or bounce light that keeps a shadow side readable instead of
-        letting it go flat dark: the shadow side is where a sprite stops describing
-        its form, and one light can only ever leave it at `ambient`.
-    fill_strength: How strong the fill is next to the key, 0 to 1 and capped below 1.
-        A fill that matches the key cancels the form entirely, because the two
-        terminators land on opposite sides of the same shape and sum to a flat fill,
-        so the cap refuses the value that destroys what the tool is for. A third to a
-        half is the conventional choice.
-    tolerance: How close a pixel must be to `base_color` to count as part of the
-        region, as a weighted RGB distance. Ignored when `base_color` is omitted.
-        **A distance between colours, not between materials.** Two ramps of different
-        materials are routinely closer than the default 24: every step of a gold ramp
-        generated by `generate_ramp` is within 24 of a step of a brass one, so a pass
-        scoped to the brass matched the gold as readily. Art whose fills came from
-        `generate_ramp` is exact, so scope it with a tolerance near zero and keep the
-        wide default for hand-drawn art that varies.
+        bounce; a lot as backlight.
+    bias: Shift the whole result along the ramp, in steps, when it is uniformly a
+        shade too dark or light.
+    fill_angle: Degrees, a second light; omitted by default. Set it opposite
+        `light_angle` to keep the shadow side readable instead of flat `ambient`.
+        The lights are summed and clamped, so a fill lightens only what the key did
+        not reach.
+    fill_strength: The fill next to the key, 0 to 1, capped below 1 (a fill equal
+        to the key cancels the form). A third to a half is usual.
+    tolerance: How close a pixel must be to `base_color`, as a weighted RGB
+        distance; ignored without `base_color`. A distance between colours, not
+        materials: ramps from `generate_ramp` for gold and brass are within the
+        default 24 of each other, so for such exact fills use a tolerance near zero.
     layer: Target layer (default: top layer).
     frame: Target frame, 1-based.
 
-The two lights are summed and clamped, not averaged: averaging would dim the key side
-as the fill came up, so adding a fill light would make the whole sprite darker and
-quietly cost the ramp's top step. Clamping leaves the key side as it was and lightens
-only what the key did not reach, which is what a fill light is.
+Returns `per_step`, pixels per ramp entry, and `region_components` and
+`region_bounds`, which say whether the pass landed where it was meant to: a pass
+scoped to a small coin whose box spans the canvas matched something else too.
 
-`per_step` in the result counts pixels per ramp entry, which is how to check a fill
-actually lightened the shadow side rather than trusting that it did.
-
-`region_components` and `region_bounds` say whether the pass went where it was meant
-to, which `region_pixels` cannot: it counts matches without saying whether they are in
-one place or four. A call scoped to a 27px coin that comes back with a box spanning 200
-pixels of canvas has matched something else as well, and that is the mistake
-`tolerance` invites.
-
-Refuses a region with no interior to shade: below roughly 6px across, the distance
-field never exceeds a pixel and there is no form to describe. The honest answer
-there is two hand-placed pixels, which `draw_pixels` already does.
+Refuses a region under roughly 6 px across: there is no interior to shade, and two
+hand-placed pixels (`draw_pixels`) are the answer there.
 
 | Parameter | Type | Required | Default |
 | --- | --- | --- | --- |
@@ -2281,81 +2261,43 @@ refused.
 
 Place a small specular highlight where the light actually reflects at the viewer.
 
-`shade_region_by_light` spreads the ramp's top step over the whole lit side, which is
-what a matte surface does and why its output reads as plastic. A specular is the other
-thing at the top of the ramp: a two or three pixel glint on the one part of the form
-whose normal sends the light straight back at you. It is the difference between a
-stone and a gem, and it is small by definition.
-
-Run this **after** `shade_region_by_light`, on the same region and the same light: it
-reuses that tool's region mask, distance field and surface normals, so the glint lands
-inside the highlight rather than beside it.
-
-**Reserve the top step for it.** Shade the form with the ramp *minus its last entry*
-and then call this with the whole ramp:
+A two or three pixel glint on the part of the form whose normal sends the light back
+at the viewer (the normal nearest the half-vector, so it sits inside the lit side).
+Run it **after** `shade_region_by_light`, on the same region with the same light,
+and **reserve the top step for it**: shade with the ramp minus its last entry, then
+call this with the whole ramp:
 
     shade_region_by_light(f, ramp[:-1], light_angle=135)
     specular_highlight(f, ramp, light_angle=135, size=2)
 
-Shading with the full ramp spreads its top step over the entire lit side, which leaves
-nothing above it for a glint to be: the specular then paints pixels the colour they
-already are, and that call is refused rather than reported as a success that changed
-nothing. The refusal says this and names the way out, so it is a reminder rather than
-a puzzle.
-
-Where it goes: on the normal closest to the half-vector between the light and the
-viewer, not on the normal closest to the light. That offset toward the viewer is what
-makes a specular sit inside the lit side instead of out on its shoulder, and it is the
-whole reason this is a separate tool rather than a brighter `bias`.
-
-What it will not do: touch an edge pixel. A specular on the silhouette's border reads
-as a hole punched in the form rather than as a shine, so only pixels with all eight
-neighbours inside the region are candidates. On a region with no such pixel there is
-nothing to put a glint on, and the call is refused with the same message
-`shade_region_by_light` gives for a region too thin to shade.
+A glint that would paint pixels the colour they already are is refused. Edge pixels
+are never used (only pixels with all eight neighbours in the region), so a region
+with no interior is refused.
 
 Args:
     ramp: Colours darkest first, the same ramp the form was shaded with.
-    light_angle: Degrees, and it must match the shading pass or the glint contradicts
-        the form. 0 is from the right, 90 from above, 135 from the upper left.
+    light_angle: Degrees; match the shading pass. 0 is from the right, 90 from
+        above, 135 from the upper left.
     light_z: How much the light comes from the viewer, 0 to 1. Match the shading pass.
-    size: How many pixels the glint covers. A count, not a radius: a specular is two
-        or three pixels on most sprites, and the point of this tool is that it stays
-        that small. The pixels are grown outward from the brightest one and stay
-        touching, so the result is one glint rather than scattered dots.
-    tightness: How narrowly the surface has to face the reflection to count, 0 to 1,
-        as a threshold on the normal against the half-vector. High is a tiny hard
-        glint on a polished surface; low lets a broader shoulder qualify, from which
-        `size` still takes only the best pixels. If nothing clears it the call is
-        refused and the message names the best alignment the form actually offers, so
-        the number to lower it to is in the error rather than a guess.
-    bulge: How rounded the form reads. Match the shading pass, or the normals this
-        works from are not the normals the shading used.
-    highlight_color: The glint's colour, defaulting to the ramp's top step so
-        `palette_conformance` stays at 1.0. This is the flag for metal, which is the
-        one material whose specular is genuinely brighter than its own ramp: name a
-        near-white there. A colour that is not on `ramp` will drop conformance against
-        that ramp, which is the honest trade rather than a bug, and the result says
-        whether it happened.
-    base_color: Only consider pixels near this colour, as for `shade_region_by_light`.
-        Scope it the same way you scoped the shading.
-    tolerance: How close a pixel must be to `base_color` to count as part of the
-        region. Ignored when `base_color` is omitted.
+    size: How many pixels the glint covers (a count, not a radius), grown outward
+        from the brightest and kept touching.
+    tightness: How narrowly the surface must face the reflection, 0 to 1. High is a
+        tiny hard glint; low lets a broader shoulder qualify. If nothing clears it
+        the refusal names the best alignment the form offers.
+    bulge: How rounded the form reads. Match the shading pass.
+    highlight_color: The glint's colour; defaults to the ramp's top step. Name a
+        near-white for metal, whose glint is brighter than its ramp (conformance to
+        the ramp then drops, and the result says so).
+    base_color: Only consider pixels near this colour; scope it as the shading was.
+    tolerance: How close a pixel must be to `base_color`. Ignored without it.
     layer: Target layer (default: top layer).
     frame: Target frame, 1-based.
 
-Returns `specular_pixels` (how many were placed, which is below `size` when the
-eligible area is smaller than the budget), `pixels` (where they went, so a later
-`remove_stray_pixels` can be told to protect them), `pixels_changed` (how many were
-not already that colour) and `peak_alignment`, the best normal against the
-half-vector found anywhere in the region.
-
-Also `region_components` and `region_bounds`, which say whether the region is where it
-was meant to be. Worth reading on this tool in particular: the normals come from the
-*whole* region, so scoping a glint to a compound object rather than to one of its parts
-puts it wherever that object's overall mass bulges. A sword scoped by its whole cell
-got its only glint on the leather grip, with none on the blade, and
-`specular_pixels: 2` said nothing about that.
+Returns `specular_pixels` (below `size` when the eligible area is smaller),
+`pixels` (where they went, to protect from a later `remove_stray_pixels`),
+`pixels_changed`, `peak_alignment`, and `region_components` and `region_bounds`. The
+normals come from the whole region, so scope a glint to one part (the blade, not the
+whole sword) or it lands wherever the whole object bulges.
 
 | Parameter | Type | Required | Default |
 | --- | --- | --- | --- |
@@ -2414,9 +2356,13 @@ Args:
         source. Defaults to `tolerance`, and it wants to be **tight** for the reason
         `contact_shadow` documents at `occluder_tolerance`: the source is a flat colour
         you named, while `tolerance` has to stay loose enough for shaded art that
-        varies, and one number cannot be both. The result warns when `source_color`
-        cannot be told apart from a ramp entry, because then the surface is partly its
-        own source and the light spreads from the wrong pixels.
+        varies, and one number cannot be both. When `source_color` cannot be told apart
+        from a ramp entry, the surface is partly its own source and the light spreads
+        from the wrong pixels, so with this left at its default the call either tightens
+        it to half the distance to the nearest ramp entry (and says so) or, when the
+        source is itself a ramp step, refuses before changing anything. Passing it
+        explicitly proceeds, with a warning. A source or ramp entry given as
+        `index:N` cannot be checked before the file is open; the result says so.
     layer: The layer whose surface is lit, and the one written (default: top layer).
     frame: Target frame, 1-based.
 
@@ -2661,7 +2607,11 @@ that says whether a pass tapered or switched, since a switch leaves the entries 
 its two widths empty.
 
 For an outline in colours taken from the artwork's own ramp rather than one flat
-colour, see `outline_smart`, which varies hue instead of width.
+colour, see `outline_smart`, which varies hue instead of width. Drawn after shading,
+a flat colour that is not a step of that ramp drops palette conformance. This
+keyline is not the filled silhouette `shade_region_by_light` measures, which has to
+exist before the shade, and it is not `normalize_edge_runs`, which only tidies an
+edge that is already there.
 
 A Background is refused, in either colour mode: every pixel on one is drawn, so an
 outline has no empty pixel to go into or grow from. Outline the art on its own layer;
@@ -2991,57 +2941,36 @@ Invert the RGB colours of a layer's pixels (alpha preserved).
 
 Even out the run lengths along a silhouette's diagonals, conservatively.
 
-A hand-drawn diagonal is built from runs of consistent length: a 1:2 slope is two
-pixels, two pixels, two pixels, held steady, and broken only on purpose. A generated
-one wanders, runs of 3, 1, 2, 1, 4 where a person would have drawn 2, 2, 2, 2, and
-that wander is the most recognisable tell in generated pixel art, ahead of both colour
-and shading. `assess_sprite` already counts it as `jaggy_corners`, which on a boundary
-stepping one way is exactly the number of steps; this is what to do about the count
-when the wander is a lone short run. It is not a fix for every jagged-corner reading:
-consecutive one-pixel runs are declined, so a sawtooth edge that steps out and back a
-pixel at a time can fire that reading and leave this with nothing to merge.
+A drawn diagonal holds its run lengths steady (2, 2, 2 for a 1:2 slope); a generated
+one wanders (3, 1, 2, 1, 4). This merges a run of **exactly one**, with a run of at
+least two on either side, stepping the same way by one pixel each side, into the
+neighbour further out: one pixel painted in the colour beside it. Consecutive
+one-pixel runs are declined, so a sawtooth that fires `assess_sprite`'s
+`jaggy_corners` may leave this nothing to merge. Everything left alone is counted
+under `kept` by the rule that stopped it:
 
-What it changes is narrow on purpose: a run of **exactly one**, with a run of at least
-two on either side, stepping the same way on both sides, by exactly one pixel each
-time. That run is merged into whichever neighbour lies further out, which paints one
-pixel in the colour of the pixel beside it. Everything else is left alone and counted
-under `kept`, so a pass that declines to touch something says which rule stopped it:
+* `diagonal`: next to another one-pixel run (a 1:1 diagonal, already even);
+* `feature`: further out or in than both neighbours, a spike or notch someone drew;
+* `step`: a step of more than one pixel either side, a change of slope;
+* `thin`: the mass behind the edge is thinner than `min_span`;
+* `no_gain`: the merge would not lower the jagged-corner count.
 
-* `diagonal`: the run sits next to another one-pixel run, so this is a 1:1 diagonal,
-  already the most even edge there is;
-* `feature`: the run is further out, or further in, than both its neighbours. That is a
-  spike or a notch, a local extremum, and somebody drew it: a horn, a finger, a chip
-  in the stone;
-* `step`: the step either side is more than one pixel, so this is a change of slope;
-* `thin`: the edge belongs to something thinner than `min_span`, where adding a pixel
-  reshapes the feature instead of smoothing its edge;
-* `no_gain`: the merge would not lower the jagged-corner count, measured over the four
-  2x2 windows the one new pixel can change.
-
-Because it only ever adds a pixel, and only ever a value the boundary already held
-somewhere else, **the silhouette's extent cannot move and nothing can be eaten**. Both
-are checked rather than promised: a plan whose bounding box differs from the
-original's is refused and nothing is written.
+It only adds pixels in colours the boundary already holds, so the silhouette's
+extent cannot move and nothing is eaten; a plan that would change the bounding box
+is refused and nothing is written.
 
 Args:
-    min_span: How thick the mass behind an edge has to be before its edge is treated
-        as an edge, measured as the unbroken run of drawn pixels inward from the
-        boundary. The default of 3 is the smallest value at which the added pixel is a
-        minority of what it joins. Raise it to protect thin limbs; 2 is the floor.
+    min_span: How thick the mass behind an edge must be (the unbroken run inward
+        from the boundary) for its edge to be evened. Default 3; raise it to protect
+        thin limbs; 2 is the floor.
     layer: The layer whose silhouette is read and written (default: top layer).
     frame: Target frame, 1-based.
 
-Returns `jaggy_corners_before` and `jaggy_corners_after` every call, so the claim is in
-the result rather than in this docstring, along with `runs_merged` and `by_side`. A
-pass with nothing to merge is **refused**, and the refusal carries the tally above: a
-silhouette this cannot improve is the normal case for art that was drawn by hand.
-
-Two Aseprite launches, one to read the silhouette and one to paint: the decision about
-which runs are stumbles is arithmetic over the whole shape, and the shape is only
-knowable with the file open. The read ignores any active selection, because the
-geometry is a fact about the whole silhouette, while the write honours it like every
-other drawing tool. When the mask refuses some of the planned pixels, the after figure
-is withheld rather than reported against a shape that was not painted.
+Returns `jaggy_corners_before`, `jaggy_corners_after`, `runs_merged` and `by_side`.
+A pass with nothing to merge is **refused**, with the `kept` tally: that is the
+normal case for art drawn by hand. The silhouette is read ignoring any selection;
+the write honours it, and when the selection blocks planned pixels the after figure
+is withheld.
 
 | Parameter | Type | Required | Default |
 | --- | --- | --- | --- |
@@ -3055,65 +2984,27 @@ is withheld rather than reported against a shape that was not painted.
 
 Replace pixels that have no neighbour of their own colour with the colour around them.
 
-A stray pixel is one whose eight neighbours are all a different colour. They are what
-a shading pass leaves behind at a band boundary, and at any zoom they read as dirt
-rather than as texture.
-
-This is not the inverse of `assess_sprite`'s `isolated_pixels`, which counts a pixel
-with no same-colour neighbour above, below or to either side and so counts every
-pixel of a diagonal dither. The strays here are the subset of those with no
-same-colour neighbour diagonally either, so on dithered art this can report nothing
-replaced while that count stays high, and that is the dither being left alone.
-
-Each stray takes the most common colour among its opaque neighbours, so **no new
-colour can appear**: the result uses a subset of the colours already there, and art on
-a ramp stays on it. Transparent pixels are left alone, so the silhouette does not
-change.
-
-A stray with no opaque neighbour at all has no colour to take, so by default it is
-skipped: inventing one would be drawing rather than cleaning. That is the right answer
-inside the art and the wrong one for the commonest dirt an effects pass leaves, which
-is a lone pixel *outside* the art on empty canvas. `erase_isolated` is for that.
+A stray is a pixel whose eight neighbours are all a different colour. Each takes the
+most common colour among its opaque neighbours, so **no new colour appears** and art
+on a ramp stays on it. Transparent pixels are left alone, so the silhouette does not
+change. A pixel whose only same-colour neighbour is diagonal is dither and is left
+alone, so `assess_sprite`'s `isolated_pixels` (counted orthogonally) can stay high
+on dithered art after this reports nothing replaced. A stray with no opaque
+neighbour has no colour to take and is skipped unless `erase_isolated`.
 
 Args:
-    protect: Colours never to replace. A one-pixel eye highlight or a specular dot is
-        a stray by this definition and is meant to be there, so name its colour. Also
-        keeps a cluster `erase_isolated` would otherwise erase, if the colour is in it.
-    erase_isolated: Erase a cluster that stands clear of everything else instead of
-        skipping it. **Opt-in, because this changes the silhouette**, which is the one
-        thing the tool otherwise never does: a one-pixel spark, a floating highlight,
-        the dot of an "i" drawn as its own element and a dither sparser than a
-        checkerboard are all clusters by this rule and are all meant to be there. What
-        it erases is reported as `erased`, apart from `replaced`, for the same reason.
-    min_cluster: How many pixels a detached cluster may have and still count as dirt.
-        1, the default, is a lone pixel, which is all "isolated" means by itself; 2
-        catches the two-pixel speck these passes usually leave, where neither pixel is
-        isolated because each has the other for company. Capped low, and the refusal
-        names the cap: past a handful of pixels a thing standing clear of the artwork
-        is a mark somebody drew. Only means anything with `erase_isolated`, and is
-        refused without it rather than ignored.
+    protect: Colours never to replace: name the colour of a one-pixel eye highlight
+        or specular dot. Also keeps a cluster `erase_isolated` would erase.
+    erase_isolated: Erase clusters of opaque pixels (8-connected) with nothing but
+        transparency around them, such as a lone speck on empty canvas. **Opt-in: it
+        changes the silhouette**, and a spark, a floating highlight or the dot of an
+        "i" is such a cluster too. Reported as `erased`, apart from `replaced`.
+    min_cluster: The largest detached cluster that counts as dirt: 1 (default) is a
+        lone pixel, 2 also catches a two-pixel speck. Capped low (the refusal names
+        the cap), and refused without `erase_isolated`.
 
-Erasure is decided over clusters of **opaque** pixels, connected in all eight
-directions, that have nothing but transparency around them. That is what makes it safe
-at any `min_cluster`: the artwork is connected to itself, so it is never a cluster, and
-only something standing clear of it can go. It is also why the two halves of this tool
-barely meet: a cluster touches no other opaque pixel, so nothing else's replacement can
-be reading a colour off one. Where they do meet, erasing wins, since recolouring dirt
-on its way out is work with no result.
-
-A pixel whose only same-colour neighbour is **diagonal** is part of a dither pattern,
-not dirt, and is left alone. `assess_sprite` counts isolation orthogonally, which is
-the stricter reading, so a dithered sprite still reports some `isolated_pixels` after
-this has run and that count is the dithering rather than anything to fix.
-
-This is not Aseprite's own Despeckle, which is a median filter: that one averages
-neighbourhoods, introduces colours that were not in the palette, and on a measured
-test left *more* stray pixels than it found. This changes only the pixels that are
-strays, and only to colours already next to them.
-
-Returns how many were replaced, so a second call can be skipped when it says 0. With
-`erase_isolated` it also returns `erased` and `erased_clusters`, which are absent
-otherwise: a count of work nobody asked for reads as a finding.
+Returns `replaced` (0 means a second call is not needed); with `erase_isolated`,
+also `erased` and `erased_clusters`.
 
 | Parameter | Type | Required | Default |
 | --- | --- | --- | --- |
@@ -3246,6 +3137,10 @@ Fill the entire tilemap grid with a single tile index.
 
 Read the tilemap as a 2D grid of tile indices, plus tile size and count.
 
+`tiles` holds plain indices. When any cell is flipped, `flips` lists those cells as
+{"column", "row", "flip_x", "flip_y", "flip_d"}, the keys `set_tile` and `set_tiles`
+take; with no flipped cell there is no `flips` key.
+
 | Parameter | Type | Required | Default |
 | --- | --- | --- | --- |
 | `filename` | string | yes |  |
@@ -3253,25 +3148,61 @@ Read the tilemap as a 2D grid of tile indices, plus tile size and count.
 | `frame` | integer | no | 1 |
 
 
+### `get_tileset`
+
+Show the tiles of a tilemap layer as one PNG strip, in index order, at 1x.
+
+Tile 0, the empty tile, is the first in the strip, so tile N starts N tile widths
+from the left. Also returns `tileWidth`, `tileHeight` and `tileCount`. A strip wider
+than 16384 px or larger than 262144 px is refused; nothing is saved.
+
+| Parameter | Type | Required | Default |
+| --- | --- | --- | --- |
+| `filename` | string | yes |  |
+| `layer` | string | yes |  |
+
+
 ### `paint_tile_pixels`
 
-Draw individual pixels into a tile's artwork (tile-local coordinates).
+Paint a tile's artwork, in tile-local coordinates, usually as a character map.
 
-pixels: list of {"x", "y", "color"?}; falls back to the shared `color`.
+The map form is `rows` plus `legend`, exactly as `draw_pixel_map` takes them: one
+string per row, one character per pixel, every row the same length, starting at the
+tile's top-left pixel. `"."` (or a legend value of `"transparent"`) leaves a pixel as
+it is; a colour of `"#00000000"` erases it; a character the legend does not define is
+refused. A ragged map is refused, naming the rows to pad or trim.
+
+The per-pixel form is `pixels`, a list of {"x", "y", "color"?}, each falling back to
+the shared `color`. Give one form or the other, not both, and no argument of the
+other form (`color` with a map, `legend` with `pixels`).
+
+Tile 0 is the empty tile and is refused: Aseprite never draws it. Add a tile with
+`add_tile` and paint that one (index 1 or above).
+
+Returns `pixels_written`, and `pixels_clipped` for any that fell outside the tile.
 
 | Parameter | Type | Required | Default |
 | --- | --- | --- | --- |
 | `filename` | string | yes |  |
 | `layer` | string | yes |  |
 | `tile_index` | integer | yes |  |
-| `pixels` | array<object> | yes |  |
+| `pixels` | array<object> | no | _none_ |
 | `color` | string | no | _none_ |
 | `frame` | integer | no | 1 |
+| `rows` | array<string> | no | _none_ |
+| `legend` | object | no | _none_ |
 
 
 ### `set_tile`
 
 Place a tile (by tileset index, 0 = empty) at grid cell (column, row).
+
+Args:
+    flip_x, flip_y: Draw the tile mirrored left-right / top-bottom.
+    flip_d: Draw it with its x and y axes swapped. With flip_x that is a quarter
+        turn clockwise, with flip_y a quarter turn anticlockwise.
+
+The flips replace the cell's old ones, so a tile placed with none is unflipped.
 
 | Parameter | Type | Required | Default |
 | --- | --- | --- | --- |
@@ -3281,11 +3212,21 @@ Place a tile (by tileset index, 0 = empty) at grid cell (column, row).
 | `row` | integer | yes |  |
 | `tile_index` | integer | yes |  |
 | `frame` | integer | no | 1 |
+| `flip_x` | boolean | no | False |
+| `flip_y` | boolean | no | False |
+| `flip_d` | boolean | no | False |
 
 
 ### `set_tiles`
 
 Place many tiles at once. tiles: list of {"column", "row", "index"}.
+
+An entry may also carry "flip_x", "flip_y" and "flip_d" (booleans, as for `set_tile`);
+a flip left out is off. To write back what `get_tilemap` read, give each cell its
+index from `tiles` and, for a flipped cell, the flips from its `flips` entry.
+
+Returns `placed`, the cells written, and `skipped`, the entries left out because
+their cell is outside the grid or their index is not a tile in the tileset.
 
 | Parameter | Type | Required | Default |
 | --- | --- | --- | --- |
@@ -3483,6 +3424,16 @@ hue shifting: cool shadows / warm highlights) and scaling saturation by
 Args:
     filename: If set with apply, write the ramp into that sprite's palette.
     apply: "none" (just return), "append" (add to palette), or "replace".
+    sat_curve: How saturation changes along the ramp. "linear" (the default) scales
+        it steadily from the dark end to the light end by `saturation_shift` percent.
+        "peak" holds the base saturation in the midtone and lets it fall toward both
+        ends, which is how a hand-built ramp reads: highlights desaturate toward the
+        light and deep shadows toward the ambient colour. Any other value is refused,
+        and the error names these two.
+    easing: How lightness is spaced. "linear" (the default) takes equal steps in HLS
+        lightness. "perceptual" bunches the dark steps, because equal HLS steps are
+        not equal steps to the eye and a linear ramp has a muddy shadow end. Any
+        other value is refused, and the error names these two.
     chroma: The saturation the ramp holds, 0 to 1, in place of the base colour's own.
         **HLS saturation**, which is what `colorsys.rgb_to_hls` reports and not the
         HSV saturation an eyedropper usually shows. The two part company at the light
@@ -3856,10 +3807,14 @@ Rotate the entire sprite by 90, 180, or 270 degrees (clockwise).
 
 Export each frame to its own image file.
 
-output_pattern must contain "{frame}" (and optionally "{tag}", "{layer}"),
-e.g. "frames/walk_{frame}.png". Aseprite substitutes the values.
+output_pattern must contain a frame number: "{frame}" (from 0), "{frame1}" (from 1)
+or "{frame001}" (from 1, three digits), e.g. "frames/walk_{frame}.png". "{layer}" in
+it exports each visible layer's frames separately; "{tag}" exports each tag's frames
+(numbered within the tag) and skips frames outside every tag. The server works out
+every filename itself and returns them in "files".
 
-overwrite: Replace files the pattern would expand onto (default False = no-clobber).
+overwrite: Replace files the export would write that already exist (default False =
+no-clobber).
 
 | Parameter | Type | Required | Default |
 | --- | --- | --- | --- |
@@ -3916,12 +3871,18 @@ overwrite: Replace `output` if it already exists (default False = no-clobber).
 
 Export each layer to its own image file.
 
-output_pattern must contain "{layer}" (e.g. "layers/{layer}.png"); add
-"{frame}" too for animations. include_hidden also exports hidden layers.
+output_pattern must contain "{layer}" (e.g. "layers/{layer}.png"); add "{frame}" too
+for animations, or each layer's frames are numbered from 1 before the extension
+("body1.png", "body2.png"). A group layer is exported too, as its layers drawn
+together; "{group}" is the group a layer is in, empty at the top. include_hidden also
+exports hidden layers, each drawn as if every layer were visible.
 
-overwrite: Replace files the pattern would expand onto (default False =
-no-clobber). Aseprite expands the placeholders, so the check refuses when any
-file matching the pattern already exists.
+The server works out every filename itself, checks each one, and returns them in
+"files". A layer whose name has a path separator is refused, as are two layers that
+would make the same file.
+
+overwrite: Replace files the export would write that already exist (default False =
+no-clobber: any one existing refuses the whole export).
 
 | Parameter | Type | Required | Default |
 | --- | --- | --- | --- |
@@ -4116,10 +4077,13 @@ overwrite: Replace `output` if it already exists (default False = no-clobber).
 
 Export each animation tag's frames to their own files.
 
-output_pattern must contain "{tag}" (and usually "{frame}"),
-e.g. "anim/{tag}_{frame}.png".
+output_pattern must contain "{tag}" (and usually "{frame}"), e.g.
+"anim/{tag}_{frame}.png". "{frame}" counts each tag's frames from 0; with no frame
+placeholder they are numbered from 1 before the extension. A sprite with no tags is
+refused, and so are two tags of the same name.
 
-overwrite: Replace files the pattern would expand onto (default False = no-clobber).
+overwrite: Replace files the export would write that already exist (default False =
+no-clobber).
 
 | Parameter | Type | Required | Default |
 | --- | --- | --- | --- |
@@ -4485,11 +4449,12 @@ Args:
     allow_defects: Bundle even when the assessment finds a defect (default False).
         The defects are then the manifest's `warnings`, and `assessment.waived` is
         true.
-    subject: "character" (the default) or "prop", as `assess_sprite` takes it. A
-        prop is not given the limb or keyline readings, so a vase or a lantern whose
-        narrowings are its shape is not refused for a missing keyline between masses
-        it does not have; a pixel off `ramp` still refuses it. Anything else is
-        refused before anything is launched or written.
+    subject: "character" (the default), "prop", "icon" or "tile", as `assess_sprite`
+        takes it. A prop or an icon is not given the limb or keyline readings, so a
+        vase or a lantern whose narrowings are its shape is not refused for a missing
+        keyline between masses it does not have; a tile is spared those and the
+        canvas-placement readings as well. A pixel off `ramp` still refuses any of
+        them. Anything else is refused before anything is launched or written.
 
 Returns a ``workflow_manifest.v1`` manifest (the same object is also written to
 disk as manifest.json inside the bundle).
@@ -4608,6 +4573,39 @@ a tile multiple), is the colour mode allowed, are frame counts / required animat
 tags present, is the background transparent, is the palette within budget, do
 expected export files exist, and is sprite-sheet metadata readable, plus soft
 warnings for oversized canvases, missing tags, and default/blank layer names.
+Those warnings run even when every criterion below is left unset.
+
+Args:
+    filename: The sprite to check, as a path relative to the workspace.
+    expected_width: Canvas width in pixels. Enforced as an exact match. Omit it
+        and the width is not checked.
+    expected_height: Canvas height in pixels. Enforced as an exact match. Omit it
+        and the height is not checked.
+    tile_multiple: A positive pixel count. Both width and height must divide
+        evenly by it, the way a tile sheet does. Omit it and the check is skipped.
+        Zero is treated as omitted.
+    allowed_color_modes: Colour modes the sprite may use, matched exactly against
+        the lowercase names `get_sprite_info` reports: "rgb", "gray", "indexed"
+        or "tilemap". "RGB" does not match "rgb", and "grayscale" does not match
+        "gray". Omit it and any mode is allowed.
+    min_frames: Fewest frames the sprite may have, counting the frame it already
+        has, so 1 accepts a still. Omit it and there is no minimum.
+    max_frames: Most frames the sprite may have, inclusive. Omit it and there is
+        no maximum.
+    required_tags: Animation tag names that must all be present, matched exactly.
+        Omit it and no tag is required. A multi-frame sprite with no tags at all
+        still draws a warning, whether or not this is set.
+    require_transparent_background: When true, all four canvas corners must be
+        fully transparent (alpha 00). The default, false, does not check. If the
+        corners cannot be read, that is a warning and the sprite still passes.
+    max_palette_size: Most palette entries allowed, compared with the size the
+        sprite reports. Omit it and the palette is not budgeted.
+    expected_exports: Paths, relative to the workspace, of files that must
+        already exist, such as a PNG or GIF this sprite was meant to produce.
+        An empty list passes. Omit it and exports are not checked.
+    spritesheet_data: Path, relative to the workspace, of sprite-sheet JSON
+        metadata, such as the file `export_spritesheet` writes for `data_output`.
+        It must exist and parse as JSON. Omit it and metadata is not checked.
 
 All criteria are optional; only the ones you pass are enforced. Returns a
 ``workflow_manifest.v1`` manifest (kind "validation") with a `validation` section
@@ -4780,6 +4778,283 @@ Operations and their arguments ('?' marks an optional argument):
 | `filename` | string | yes |  |
 | `operations` | array<object> | yes |  |
 | `dry_run` | boolean | no | False |
+
+
+## PGF procedural worlds, characters, NPCs, monsters & SFX
+
+### `pgf_generate_asset`
+
+Generate a semantic 96x96 PGF asset base (PNG + optional layered .aseprite).
+
+Families: character, creature, prop, flora, architecture, terrain, environment, effect.
+
+| Parameter | Type | Required | Default |
+| --- | --- | --- | --- |
+| `output_prefix` | string | yes |  |
+| `family` | string | no | character |
+| `seed` | integer | no | 0 |
+| `view` | string | no | right |
+| `role` | string | no | scout |
+| `hair_style` | string | no | swept |
+| `expression` | string | no | neutral |
+| `skin` | string | no | #d39770 |
+| `hair` | string | no | #65403f |
+| `cloth` | string | no | #3e7775 |
+| `trousers` | string | no | #494558 |
+| `leather` | string | no | #86573d |
+| `accent` | string | no | #d4a265 |
+| `materialize_aseprite` | boolean | no | True |
+| `overwrite` | boolean | no | False |
+
+
+### `pgf_generate_biome_pack`
+
+Generate a complete biome pack (world, environment, NPC, monster, manifest + MasterSkill QA).
+
+The manifest names `world.aseprite` as its native source, so it is only written and
+validated when materialize_aseprite is true; otherwise `manifest_path` is null.
+
+| Parameter | Type | Required | Default |
+| --- | --- | --- | --- |
+| `output_dir` | string | yes |  |
+| `biome` | string | no | meadow |
+| `seed` | integer | no | 73 |
+| `width_tiles` | integer | no | 12 |
+| `height_tiles` | integer | no | 12 |
+| `npc_archetype` | string | no | villager |
+| `monster_archetype` | string | no | slime |
+| `materialize_aseprite` | boolean | no | True |
+| `overwrite` | boolean | no | False |
+
+
+### `pgf_generate_character_views`
+
+Generate all 4 directional views (right, left, front, back) for a character/NPC.
+
+| Parameter | Type | Required | Default |
+| --- | --- | --- | --- |
+| `output_prefix` | string | yes |  |
+| `seed` | integer | no | 0 |
+| `role` | string | no | scout |
+| `hair_style` | string | no | swept |
+| `expression` | string | no | neutral |
+| `skin` | string | no | #d39770 |
+| `hair` | string | no | #65403f |
+| `cloth` | string | no | #3e7775 |
+| `trousers` | string | no | #494558 |
+| `leather` | string | no | #86573d |
+| `accent` | string | no | #d4a265 |
+| `materialize_aseprite` | boolean | no | True |
+| `overwrite` | boolean | no | False |
+
+
+### `pgf_generate_clip`
+
+Generate an animated PGF motion clip (idle, walk, pulse) with tags and layered .aseprite.
+
+| Parameter | Type | Required | Default |
+| --- | --- | --- | --- |
+| `output_prefix` | string | yes |  |
+| `family` | string | no | character |
+| `motion` | string | no | walk |
+| `seed` | integer | no | 0 |
+| `view` | string | no | right |
+| `role` | string | no | scout |
+| `ticks_per_frame` | integer | no | 6 |
+| `materialize_aseprite` | boolean | no | True |
+| `overwrite` | boolean | no | False |
+
+
+### `pgf_generate_monster`
+
+Generate a semantic monster sprite or 8-frame clip (beast, slime, golem, wraith).
+
+| Parameter | Type | Required | Default |
+| --- | --- | --- | --- |
+| `output_prefix` | string | yes |  |
+| `archetype` | string | no | slime |
+| `seed` | integer | no | 0 |
+| `view` | string | no | right |
+| `motion` | string | no | _none_ |
+| `ticks_per_frame` | integer | no | 6 |
+| `materialize_aseprite` | boolean | no | True |
+| `overwrite` | boolean | no | False |
+
+
+### `pgf_generate_npc`
+
+Generate a role-styled NPC base (villager, guard, mage, merchant) with semantic layers.
+
+| Parameter | Type | Required | Default |
+| --- | --- | --- | --- |
+| `output_prefix` | string | yes |  |
+| `archetype` | string | no | villager |
+| `seed` | integer | no | 0 |
+| `view` | string | no | right |
+| `expression` | string | no | neutral |
+| `materialize_aseprite` | boolean | no | True |
+| `overwrite` | boolean | no | False |
+
+
+### `pgf_generate_world`
+
+Generate a deterministic PGF world with seamless 16x16 autotiling, collision mask, and route.
+
+Pass all four route_* coordinates (in tiles) to compute a route, or none of them. An
+empty `route_cells` with all four given means no walkable path exists.
+
+| Parameter | Type | Required | Default |
+| --- | --- | --- | --- |
+| `output_dir` | string | yes |  |
+| `width_tiles` | integer | no | 12 |
+| `height_tiles` | integer | no | 12 |
+| `seed` | integer | no | 73 |
+| `route_start_x` | integer | no | _none_ |
+| `route_start_y` | integer | no | _none_ |
+| `route_goal_x` | integer | no | _none_ |
+| `route_goal_y` | integer | no | _none_ |
+| `materialize_aseprite` | boolean | no | True |
+| `overwrite` | boolean | no | False |
+
+
+### `pgf_illuminate_asset`
+
+Apply PGF discrete palette-index illumination to an asset without alpha blur.
+
+| Parameter | Type | Required | Default |
+| --- | --- | --- | --- |
+| `output_prefix` | string | yes |  |
+| `family` | string | no | prop |
+| `seed` | integer | no | 73 |
+| `light_x` | integer | no | 48 |
+| `light_y` | integer | no | 40 |
+| `radius` | integer | no | 36 |
+| `strength` | integer | no | 2 |
+| `materialize_aseprite` | boolean | no | True |
+| `overwrite` | boolean | no | False |
+
+
+### `pgf_synthesize_sfx`
+
+Synthesize a deterministic procedural 16-bit PCM WAV sound effect (step, spark, chime).
+
+| Parameter | Type | Required | Default |
+| --- | --- | --- | --- |
+| `filename` | string | yes |  |
+| `kind` | string | no | step |
+| `seed` | integer | no | 0 |
+| `duration_ms` | integer | no | 240 |
+| `rate` | integer | no | 22050 |
+| `overwrite` | boolean | no | False |
+
+
+## MasterSkill v4.0 guidance & manifest QA
+
+### `master_skill_get_guidance`
+
+Read Aseprite_MasterSkill v4.0 guidance, references, or templates.
+
+Examples: 'SKILL.md', 'references/production-workflow.md', 'references/snes-hd-style.md',
+'references/eastward-cinematic-style.md', 'references/godot-export.md',
+'references/unity-6-export.md', 'templates/art-brief.json'.
+
+| Parameter | Type | Required | Default |
+| --- | --- | --- | --- |
+| `doc` | string | no | SKILL.md |
+
+
+### `master_skill_validate_manifest`
+
+Run MasterSkill's static technical validator on an asset manifest JSON inside the workspace.
+
+| Parameter | Type | Required | Default |
+| --- | --- | --- | --- |
+| `manifest_path` | string | yes |  |
+
+
+## Aseprite official API, CLI batch & native commands
+
+### `aseprite_cli_batch`
+
+Run Aseprite's batch exporter (--split-layers, --split-tags, --scale, --trim, --sheet).
+
+output_pattern takes one of two shapes. With placeholders ("layers/{layer}.png",
+"anim/{tag}_{frame}.png") it writes one file per layer, tag or frame: the server expands
+the names itself, by the same rules as export_layers, export_tags and export_frames, and
+returns them in "files". `split_layers` needs `{layer}` and `split_tags` needs `{tag}`.
+A plain filename ("out.png", "walk.gif") goes to Aseprite's CLI, and only this shape
+takes `trim`, `sheet` and `data`.
+
+Existing files are not replaced unless overwrite=True.
+
+| Parameter | Type | Required | Default |
+| --- | --- | --- | --- |
+| `filename` | string | yes |  |
+| `output_pattern` | string | yes |  |
+| `split_layers` | boolean | no | False |
+| `split_tags` | boolean | no | False |
+| `scale` | integer | no | 1 |
+| `trim` | boolean | no | False |
+| `sheet` | string | no | _none_ |
+| `data` | string | no | _none_ |
+| `sheet_type` | string | no | packed |
+| `list_slices` | boolean | no | False |
+| `overwrite` | boolean | no | False |
+
+
+### `aseprite_manual_lookup`
+
+Query the official Aseprite Lua API & command manual bundled in this server.
+
+Use topic='index' to list all API topics and app.command.* references, or pass a
+topic such as 'sprite', 'layer', 'cel', 'tag', 'slice', 'tileset', 'palette',
+'image', 'ink', 'tool', or 'command/ConvolutionMatrix'.
+
+| Parameter | Type | Required | Default |
+| --- | --- | --- | --- |
+| `topic` | string | no | index |
+
+
+### `aseprite_run_command`
+
+Execute an allowlisted `app.command.<Command>` on a sprite in the workspace, then save it.
+
+Allowed (document edits only): AutocropSprite, BrightnessContrast, CanvasSize, CelOpacity,
+ChangePixelFormat, ColorCurve, ColorQuantization, ConvolutionMatrix, CropSprite, Despeckle,
+DuplicateLayer, FlattenLayers, Flip, HueSaturation, InvertColor, LayerOpacity,
+MergeDownLayer, NewFrame, NewLayer, Outline, RemoveFrame, RemoveLayer, ReplaceColor,
+ReverseFrames, SpriteSize.
+
+Every other command is refused, including scripts, open/save/export and anything that
+takes a file path: those would act outside the workspace sandbox. `ui = false` is forced.
+
+| Parameter | Type | Required | Default |
+| --- | --- | --- | --- |
+| `filename` | string | yes |  |
+| `command` | string | yes |  |
+| `params` | object | no | _none_ |
+| `layer` | string | no | _none_ |
+| `frame` | integer | no | _none_ |
+
+
+### `aseprite_use_tool`
+
+Paint using Aseprite's native `app.useTool` (pencil, paint_bucket, contour, etc.).
+
+`points` is a list of [x, y]. `layer` defaults to the top layer. Blocks the `gradient`
+tool and `shading` ink, which crash headless Aseprite (`-b`).
+
+| Parameter | Type | Required | Default |
+| --- | --- | --- | --- |
+| `filename` | string | yes |  |
+| `tool` | string | yes |  |
+| `points` | array<array> | yes |  |
+| `color` | string | no | white |
+| `brush_size` | integer | no | 1 |
+| `brush_type` | string | no | circle |
+| `ink` | string | no | default |
+| `layer` | string | no | _none_ |
+| `frame` | integer | no | 1 |
 
 
 ## GUI companion mode

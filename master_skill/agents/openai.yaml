@@ -1,0 +1,4 @@
+interface:
+  display_name: "Aseprite_MasterSkill v4"
+  short_description: "Pixel art SNES-HD/cinematográfico, Malloy MCP, Godot 4, Unity 6 y hosts MCP"
+  default_prompt: "Usá $aseprite-master-skill para producir arte pixel original y validarlo mediante Malloy MCP. Comprobá MCP y visión; elegí targets godot4, unity6 o ambos según el pedido y entregá evidencia de QA por motor."

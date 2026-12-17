@@ -31,18 +31,82 @@ from .errors import AsepriteNotFoundError, WorkspaceError
 # workspace default no longer trusts this arithmetic on an installed package.
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 
-# Common install locations checked when ASEPRITE_PATH is not set and the binary
-# is not on PATH. Steam, standalone installer, and scoop/winget layouts.
-_CANDIDATES = [
-    r"C:\Program Files (x86)\Steam\steamapps\common\Aseprite\Aseprite.exe",
-    r"C:\Program Files\Steam\steamapps\common\Aseprite\Aseprite.exe",
-    r"C:\Program Files\Aseprite\Aseprite.exe",
-    r"C:\Program Files (x86)\Aseprite\Aseprite.exe",
-    # macOS / Linux fallbacks (harmless on Windows).
-    "/Applications/Aseprite.app/Contents/MacOS/aseprite",
-    "/usr/bin/aseprite",
-    "/usr/local/bin/aseprite",
-]
+# Install locations checked, per platform, when ASEPRITE_PATH is not set and the binary is
+# not on PATH. Only the running platform's list is tried (and named in the error), so a
+# macOS user is never told about a C:\ path. Sources: aseprite.org/docs/cli names the
+# standalone Windows and macOS paths and the Steam paths for Windows, macOS and Ubuntu
+# (~/.steam/debian-installation). The rest follow convention and are not in Aseprite's
+# documentation: Steam in "C:\Program Files", a per-user ~/Applications on macOS,
+# the other two Steam roots on Linux (~/.steam/steam and ~/.local/share/Steam), and
+# /usr/bin or /usr/local/bin for a build from source or a distribution package (macOS
+# keeps /usr/local/bin, where a source build or a symlink lands and which a client
+# started from the GUI does not have on its short launchd PATH). "~" is expanded when the
+# list is read.
+# A plain list in its place (a test, or a local patch) is tried on every platform.
+_CANDIDATES: dict[str, list[str]] | list[str] = {
+    "win32": [
+        r"C:\Program Files (x86)\Steam\steamapps\common\Aseprite\Aseprite.exe",
+        r"C:\Program Files\Steam\steamapps\common\Aseprite\Aseprite.exe",
+        r"C:\Program Files\Aseprite\Aseprite.exe",
+        r"C:\Program Files (x86)\Aseprite\Aseprite.exe",
+    ],
+    "darwin": [
+        "/Applications/Aseprite.app/Contents/MacOS/aseprite",
+        "~/Applications/Aseprite.app/Contents/MacOS/aseprite",
+        "~/Library/Application Support/Steam/steamapps/common/Aseprite/"
+        "Aseprite.app/Contents/MacOS/aseprite",
+        "/usr/local/bin/aseprite",
+    ],
+    "linux": [
+        "~/.steam/debian-installation/steamapps/common/Aseprite/aseprite",
+        "~/.steam/steam/steamapps/common/Aseprite/aseprite",
+        "~/.local/share/Steam/steamapps/common/Aseprite/aseprite",
+        "/usr/bin/aseprite",
+        "/usr/local/bin/aseprite",
+    ],
+}
+
+# What to suggest for ASEPRITE_PATH, per platform.
+_EXAMPLES = {
+    "win32": r"C:\Program Files (x86)\Steam\steamapps\common\Aseprite\Aseprite.exe",
+    "darwin": "/Applications/Aseprite.app/Contents/MacOS/aseprite",
+    "linux": "~/.steam/debian-installation/steamapps/common/Aseprite/aseprite",
+}
+
+# The names PATH is searched for, in order.
+_PATH_NAMES = ("aseprite", "Aseprite")
+
+
+def _platform_key(platform: str | None = None) -> str:
+    """"win32", "darwin" or "linux" (every other POSIX system is treated as Linux)."""
+    platform = sys.platform if platform is None else platform
+    if platform.startswith(("win", "cygwin", "msys")):
+        return "win32"
+    return "darwin" if platform == "darwin" else "linux"
+
+
+def _candidates(platform: str | None = None) -> list[str]:
+    """The install locations tried on `platform`, with "~" expanded."""
+    listed = _CANDIDATES if isinstance(_CANDIDATES, list) else _CANDIDATES[_platform_key(platform)]
+    return [os.path.expanduser(path) for path in listed]
+
+
+def _not_found_message(env: str | None = None, tried: list[str] | None = None,
+                       platform: str | None = None) -> str:
+    """Where the search looked, and what to set, for the running platform. `tried`
+    defaults to this platform's install locations."""
+    tried = _candidates(platform) if tried is None else tried
+    start = "ASEPRITE_PATH is not set" if env is None else "ASEPRITE_PATH is set but empty"
+    names = " and ".join(f"'{name}'" for name in _PATH_NAMES)
+    places = ", ".join(f"'{path}'" for path in tried) if tried else "(none for this platform)"
+    example = os.path.expanduser(_EXAMPLES[_platform_key(platform)])
+    return (
+        f"Could not locate Aseprite. {start}; PATH was searched for {names} and neither was "
+        f"found; these install locations were checked and none exists: {places}. Set the "
+        "ASEPRITE_PATH environment variable to the full path of the Aseprite executable "
+        f"(e.g. {example})."
+    )
+
 
 # Cache of the last successful lookup, keyed by the ASEPRITE_PATH value it was
 # resolved under. Keying on the env var means a caller (or a test) that changes
@@ -78,21 +142,19 @@ def find_aseprite() -> str:
             f"ASEPRITE_PATH is set to '{env}' but no file exists there."
         )
 
-    on_path = shutil.which("aseprite") or shutil.which("Aseprite")
-    if on_path:
-        _cached_exe, _cached_for_env = on_path, env
-        return on_path
+    for name in _PATH_NAMES:
+        on_path = shutil.which(name)
+        if on_path:
+            _cached_exe, _cached_for_env = on_path, env
+            return on_path
 
-    for candidate in _CANDIDATES:
+    tried = _candidates()
+    for candidate in tried:
         if _is_executable_file(candidate):
             _cached_exe, _cached_for_env = candidate, env
             return candidate
 
-    raise AsepriteNotFoundError(
-        "Could not locate Aseprite. Set the ASEPRITE_PATH environment variable to "
-        "the full path of Aseprite.exe (e.g. "
-        r"C:\Program Files (x86)\Steam\steamapps\common\Aseprite\Aseprite.exe)."
-    )
+    raise AsepriteNotFoundError(_not_found_message(env, tried))
 
 
 def _source_checkout_root(module_file: str | Path | None = None) -> Path | None:
@@ -225,6 +287,10 @@ _RESERVED_DEVICE_STEMS = frozenset(
 )
 
 
+# Characters Windows does not allow in a file name (":" has its own message above them).
+_WINDOWS_FORBIDDEN = '"<>|?*' + "".join(chr(c) for c in range(1, 32))
+
+
 def _check_component(component: str, filename: str) -> None:
     """Reject a path component that Windows interprets as something other than a file.
 
@@ -249,6 +315,12 @@ def _check_component(component: str, filename: str) -> None:
             "NTFS alternate data stream rather than a file. A stream is invisible to "
             "every listing and export tool here, so it is refused."
         )
+    bad = next((ch for ch in component if ch in _WINDOWS_FORBIDDEN), None)
+    if bad is not None:
+        raise WorkspaceError(
+            f"Path component {component!r} in '{filename}' contains {bad!r}, which Windows "
+            "does not allow in a file name."
+        )
     stem = component.split(".", 1)[0].rstrip(" ")
     if stem.upper() in _RESERVED_DEVICE_STEMS:
         raise WorkspaceError(
@@ -256,6 +328,45 @@ def _check_component(component: str, filename: str) -> None:
             f"device name {stem.upper()}. Writing to a device discards the data and "
             "still reports success, so the name is refused. Pick another filename."
         )
+
+
+# Top-level workspace folders no tool may read or write, by `_folder_key`. Empty for the
+# MCP server; the studio reserves its own folder (conversations and the undo store live
+# there) when its session starts, so neither the page nor the model can name a file in it.
+_RESERVED: frozenset[str] = frozenset()
+
+
+def _folder_key(part: str) -> str:
+    """A folder name as a file system might take it: case ignored (Windows and macOS
+    volumes usually ignore it) and trailing dots and spaces dropped (Windows drops them).
+    A rule, never a question to the file system, so it is the same on every platform."""
+    return part.rstrip(". ").casefold()
+
+
+def reserve_folder(name: str) -> None:
+    """Refuse, from now on in this process, any path inside the workspace folder `name`,
+    in any spelling `_folder_key` takes for it and after symlinks are resolved."""
+    global _RESERVED
+    _RESERVED = _RESERVED | {_folder_key(name)}
+
+
+def is_reserved(name: str) -> bool:
+    """Whether a top-level workspace entry called `name` is a reserved folder."""
+    return bool(_RESERVED) and _folder_key(name) in _RESERVED
+
+
+def reserved_roots() -> list[str]:
+    """Where each reserved folder in the workspace really is (links resolved, case
+    normalised), for a tool that walks the workspace and must not report inside one."""
+    if not _RESERVED:
+        return []
+    ws = workspace()
+    try:
+        entries = os.listdir(ws)
+    except OSError:
+        return []
+    return [os.path.normcase(os.path.realpath(os.path.join(ws, e)))
+            for e in entries if is_reserved(e)]
 
 
 def resolve(filename: str, *, create_parent: bool = False) -> Path:
@@ -324,6 +435,20 @@ def resolve(filename: str, *, create_parent: bool = False) -> Path:
             raise WorkspaceError(
                 f"Path '{filename}' names the workspace directory itself, not a file "
                 f"in it ({ws}). Include a filename."
+            )
+
+    if _RESERVED:
+        # Both the name as given and where it resolves to: a link elsewhere in the
+        # workspace that points into the folder is refused as the folder itself is.
+        given = p.parts[0] if p.parts and not p.anchor else ""
+        try:
+            first = full.relative_to(ws).parts[:1]
+        except ValueError:
+            first = ()
+        if _folder_key(given) in _RESERVED or (first and _folder_key(first[0]) in _RESERVED):
+            raise WorkspaceError(
+                f"Path '{filename}' is inside a folder the studio keeps for itself. "
+                "Use a path elsewhere in the workspace."
             )
 
     if create_parent:

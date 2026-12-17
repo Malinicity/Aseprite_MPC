@@ -6,6 +6,59 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added
+
+- **Ported from upstream `main` (up to `be0665e`), without merging it.** Aseprite Studio,
+  the showcase work and the CI changes were left out.
+  - `layer` accepts a stack-path address such as `#2` or `#3/1`, and `get_sprite_info` gives
+    each layer's `address` (upstream #305).
+  - `get_tileset` shows the tiles of a tilemap layer as a PNG strip (181 tools). Layer info
+    says which layers are tilemaps.
+  - `render_preview(frames=[...])` shows up to 16 frames side by side.
+  - `get_pixels(format="map")` takes a `legend`, so two reads keep the same symbols.
+  - `paint_tile_pixels` takes a character map (`rows` and `legend`).
+  - `apply_operations` accepts an operation written flat, without `args`.
+  - `assess_sprite` and the bundle gate take `subject="tile"` and `"icon"`.
+  - [`docs/TOOL_NOTES.md`](docs/TOOL_NOTES.md), and the updated `docs/HEADLESS.md`.
+
+- **PGF, MasterSkill and native Aseprite tools**, fifteen in all: nine
+  `pgf_*` deterministic generators for assets, clips, worlds, biome packs and sound
+  effects; `master_skill_get_guidance` and `master_skill_validate_manifest`; and
+  `aseprite_manual_lookup`, `aseprite_run_command`, `aseprite_use_tool` and
+  `aseprite_cli_batch`. `aseprite_run_command` runs an allowlist of document-editing
+  commands only. `numpy` is a new dependency.
+
+### Security
+
+- **A layer or tag name could make an export write outside the workspace.** Aseprite
+  substitutes `{layer}` and `{tag}` after the output path has been checked, so a layer
+  named `../../../../x` moved the file. This reached `export_layers`, `export_tags`,
+  `export_frames`, `export_png`, `export_gif`, `export_tag_gif` and `save_sprite_as`. No
+  filename containing a brace is handed to Aseprite any more; pattern exports expand their
+  names in Python and check each resulting path (ported from upstream). A file whose own
+  name contains `{` or `}` is now refused.
+- **Aseprite is started without `ANTHROPIC_*` environment variables** (ported from upstream).
+
+### Fixed
+
+- Ported from upstream:
+  - `rotate_sprite` with 270 did nothing and reported success.
+  - Reading a tilemap and writing it back removed every tile flip. `get_tilemap` now returns
+    `flips`, and `set_tile` / `set_tiles` take them.
+  - `set_tiles` counted cells it had not placed. It now returns `placed` and `skipped`.
+  - A `layer` name shared by several layers silently took the bottom-most one. It is now
+    refused with the address of each.
+  - `export_layers(include_hidden=True)` left hidden layers out.
+  - `cast_shadow` refused a ground layer and a subject that happened to share a name.
+  - `surface_emission` with a source colour that matched the ramp recoloured the whole
+    surface. It now refuses, or tightens the default tolerance and says so.
+  - `paint_tile_pixels` on tile 0 reported pixels that are never drawn. It is refused.
+  - Previews and the health check failed when `TMP` or `TEMP` contained a brace.
+  - "Could not locate Aseprite" now lists where it looked, for the running platform.
+  - A Lua error raised as a table read as `table: 0000...`.
+  - Refusals for ramps, shading, colours and ragged pixel maps name the value received.
+  - Large `draw_pixel_map` calls are faster: the map is sent as strings and decoded in Lua.
+
 ### Changed
 
 - **Godot SpriteFrames exports preserve tag playback** (#291). Reverse and ping-pong

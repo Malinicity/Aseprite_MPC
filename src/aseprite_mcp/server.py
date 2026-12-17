@@ -9,6 +9,7 @@ from .app import mcp
 # Importing each module registers its @mcp.tool() functions on `mcp`.
 from .tools import (
     animation,
+    aseprite_native,
     asset_spec,
     batch,
     brushes,
@@ -23,8 +24,10 @@ from .tools import (
     image,
     inspect,
     layers,
+    master_skill,
     minecraft,
     palette,
+    pgf_master,
     reference,
     selection,
     shading,

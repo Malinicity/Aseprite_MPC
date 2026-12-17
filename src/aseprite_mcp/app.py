@@ -72,6 +72,20 @@ Making art that holds up, learned from this server's own output:
     fused masses) but cannot tell whether art is good: a clean assessment is not a
     finished sprite, and only the preview can say that. `export_game_asset_bundle`
     refuses art with a measured defect.
+
+PGF Master Lab & MasterSkill v4.0 integration:
+  * Call `master_skill_get_guidance` (or read `skill://aseprite-master/*` resources) for
+    the P0-P8 production workflow, SNES-HD / Eastward art direction, and Godot/Unity export gates.
+  * Use `pgf_generate_asset`, `pgf_generate_character_views`, `pgf_generate_clip`,
+    `pgf_generate_npc`, `pgf_generate_monster`, `pgf_generate_world`, and
+    `pgf_generate_biome_pack` to generate deterministic, integer-grid semantic bases and
+    worlds, then materialize them as Region-layered `.aseprite` files for refinement.
+  * Validate manifests with `master_skill_validate_manifest`. Never treat a PGF
+    `SEMANTIC_BASE_READY` status as final `ART_APPROVED` without 1x visual review.
+  * For any Aseprite scripting/command/CLI capability beyond the high-level wrappers,
+    query `aseprite_manual_lookup` (bundled official `aseprite/api` docs) and invoke
+    `aseprite_run_command` (allowlisted document edits only, no scripts or file paths),
+    `aseprite_use_tool`, or `aseprite_cli_batch`.
 """
 
 # ---------------------------------------------------------------------------
@@ -207,6 +221,7 @@ def portable_schema(schema: Any) -> Any:
 # here is what makes prefix matching look reasonable. `test_no_read_only_tool_writes`
 # pins the direction that would actually be dangerous: a tool on this list that writes.
 READ_ONLY_TOOLS = frozenset({
+    "aseprite_manual_lookup",
     "assess_sprite",
     "diff_sprites",
     "get_cel",
@@ -219,6 +234,9 @@ READ_ONLY_TOOLS = frozenset({
     "get_selection",
     "get_sprite_info",
     "get_tilemap",
+    # Reads the tiles back as text and makes the PNG in Python: no file is written, and
+    # the sprite it opened is never saved.
+    "get_tileset",
     "gui_available",
     "health_check",
     # Counts which palette indices the art draws with and never saves, which is what
@@ -227,6 +245,8 @@ READ_ONLY_TOOLS = frozenset({
     "list_palette_usage",
     "list_slices",
     "list_sprites",
+    "master_skill_get_guidance",
+    "master_skill_validate_manifest",
     "plan_asset_spec",
     "render_preview",
     # Validates the spec document, reads the sprite through `get_sprite_info` and compares
