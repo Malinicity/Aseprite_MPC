@@ -38,6 +38,7 @@ from .tools import (
     text,
     tilemap,
     transform,
+    vector_art,
     workflow,
 )
 

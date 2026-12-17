@@ -268,7 +268,10 @@ RUNNER_MODULES = frozenset({
 # writes only to a private `tempfile` path outside the workspace and deletes it again,
 # and neither saves the sprite it opened. Reviewed by reading both functions in full.
 # A new name may not be added here without the same review.
-TEMP_FILE_ONLY = frozenset({"render_preview", "health_check"})
+# `compare_with_reference` joined after the same reading: it renders one frame to a private
+# scratch file (`scratch_folder`), deletes it in a `finally`, saves nothing, takes no
+# `overwrite`, and only reads the reference image it is given.
+TEMP_FILE_ONLY = frozenset({"render_preview", "health_check", "compare_with_reference"})
 
 
 def _referenced(source: str, module: types.ModuleType):
@@ -364,7 +367,7 @@ def test_no_writer_is_marked_read_only():
 def test_temp_file_exemptions_have_not_grown():
     # The exemption is a reviewed judgement about two specific functions, not a
     # category. A third tool joining it must be a deliberate edit with a fresh review.
-    assert {"render_preview", "health_check"} == TEMP_FILE_ONLY
+    assert {"render_preview", "health_check", "compare_with_reference"} == TEMP_FILE_ONLY
     assert TEMP_FILE_ONLY <= READ_ONLY_TOOLS
 
 

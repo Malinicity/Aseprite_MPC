@@ -51,7 +51,7 @@ PURE_PYTHON_TESTS = (
     "test_motion", "test_timing", "test_ramps",
     "test_frameops", "test_spritediff", "test_indexed", "test_lighting",
     "test_inbetween", "test_style", "test_metadata", "test_quantization",
-    "test_test_tiers", "test_release_gate", "test_verify_showcase",
+    "test_test_tiers", "test_release_gate", "test_verify_showcase", "test_vectorpix",
 )
 
 # Test files in which every test drives a real Aseprite. They run only under
@@ -64,7 +64,7 @@ EDITOR_ONLY_TESTS = (
     "test_indexed_background", "test_indexed_sprites", "test_layer_address",
     "test_overwrite",
     "test_regressions", "test_selection", "test_selection_scoping", "test_shading",
-    "test_style_profiles_editor",
+    "test_style_profiles_editor", "test_vector_art_editor",
     "test_stray_pixels", "test_tools", "test_walk_template_batch", "test_workflows",
 )
 

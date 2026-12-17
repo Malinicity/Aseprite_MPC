@@ -8,6 +8,14 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- **Vector and image to pixel art** (186 tools): `svg_to_pixel_art` reduces an SVG drawing to a
+  layered `.aseprite` on a fixed grid (one shared or locked palette, a per-pixel vote that
+  keeps thin dark lines and small glints, isolated near-duplicate pixels absorbed, a tinted
+  keyline, one Aseprite layer per `layer-NAME` group). `image_to_pixel_art` does the same for
+  a picture in the workspace. `compare_with_reference` shows a sprite and a reference at the
+  same displayed height. SVG is refused if it holds text, images, scripts, animation, a
+  doctype or a reference outside itself. Adds the `resvg-py` dependency. Results are
+  `TECHNICAL_PASS` only; a small face or hand still needs hand refinement.
 - **Style profiles** (183 tools): `get_style_profile` reads `snes_classic`, `snes_premium` and
   `hd2d` as production budgets (canvas, colours, ramps, outline, frames, palette depth,
   lighting), and `validate_sprite_against_style` judges a sprite against one. Every figure

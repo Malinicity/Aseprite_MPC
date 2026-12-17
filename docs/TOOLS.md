@@ -1,6 +1,6 @@
 # Aseprite MCP Tool Reference
 
-Auto-generated from the live tool registry by `scripts/gen_tool_docs.py`. **183 tools.**
+Auto-generated from the live tool registry by `scripts/gen_tool_docs.py`. **186 tools.**
 
 Colours accept `#RRGGBB`, `#RRGGBBAA`, `r,g,b`, `r,g,b,a`, `index:N`, or a name (black, white, red, green, blue, yellow, cyan, magenta, transparent, …). Frames are 1-based; palette indices are 0-based. Relative paths resolve inside the workspace.
 
@@ -33,6 +33,7 @@ Colours accept `#RRGGBB`, `#RRGGBBAA`, `r,g,b`, `r,g,b,a`, `index:N`, or a name 
 - [Batch operations](#batch-operations) (1)
 - [PGF procedural worlds, characters, NPCs, monsters & SFX](#pgf-procedural-worlds-characters-npcs-monsters--sfx) (9)
 - [MasterSkill v4.0 guidance & manifest QA](#masterskill-v40-guidance--manifest-qa) (2)
+- [Vector / image to pixel art (draw in SVG, get layered pixel art)](#vector--image-to-pixel-art-draw-in-svg-get-layered-pixel-art) (3)
 - [Style profiles (SNES classic, SNES premium, HD-2D) and validation](#style-profiles-snes-classic-snes-premium-hd-2d-and-validation) (2)
 - [Aseprite official API, CLI batch & native commands](#aseprite-official-api-cli-batch--native-commands) (4)
 - [GUI companion mode](#gui-companion-mode) (2)
@@ -4985,6 +4986,157 @@ Run MasterSkill's static technical validator on an asset manifest JSON inside th
 | Parameter | Type | Required | Default |
 | --- | --- | --- | --- |
 | `manifest_path` | string | yes |  |
+
+
+## Vector / image to pixel art (draw in SVG, get layered pixel art)
+
+### `compare_with_reference`
+
+Show a sprite and a reference image side by side at the same displayed height.
+
+Both are enlarged with nearest-neighbour, so each one's pixel structure stays visible,
+and the subjects are the same height on screen. That is the check that decides whether
+art holds up: compare silhouette, how much of the interior is drawn versus left flat,
+outline treatment, colour count and how a small face or hand reads. It shows; it does
+not judge, and no measurement replaces looking.
+
+Writes no file. The reference is a file inside the workspace, which is where tracing and
+comparison material belongs; it is never copied anywhere.
+
+Args:
+    filename: The .aseprite sprite.
+    reference: An image file (png/jpg/...) to compare against.
+    frame: Sprite frame, 1-based.
+    reference_box: [x, y, width, height] crop of the reference, for a sheet that holds
+        several subjects: compare one at a time.
+    height: Displayed height of both subjects in pixels (64 to 1024, default 384).
+    background: Panel colour, "#RRGGBB".
+
+| Parameter | Type | Required | Default |
+| --- | --- | --- | --- |
+| `filename` | string | yes |  |
+| `reference` | string | yes |  |
+| `frame` | integer | no | 1 |
+| `reference_box` | array<integer> | no | _none_ |
+| `height` | integer | no | 384 |
+| `background` | string | no | #e9e9ee |
+
+
+### `image_to_pixel_art`
+
+Turn a picture file (PNG/JPG/BMP) into true pixel art: a layered .aseprite.
+
+The same reduction as `svg_to_pixel_art` for art that already exists as pixels: a
+high-resolution render, a photo-like study, an export from another program. The picture
+is fitted inside the canvas without distortion and centred. A flat background (the
+colour the border is mostly made of) is made transparent when `remove_background` is
+true and the picture has no transparency of its own.
+
+To redraw a subject yourself instead, use `svg_to_pixel_art`; to clean a sprite that is
+already pixel art, use `quantize_palette` and `remove_stray_pixels`.
+
+Args:
+    source: Input image inside the workspace.
+    output: Destination .aseprite path (no-clobber unless overwrite).
+    width: Final canvas width in pixels, 4 to 256.
+    height: Final canvas height in pixels, 4 to 256.
+    colors: Palette size to derive, 2 to 64 (default 20). Ignored when `palette` is given.
+    palette: Fixed palette as "#RRGGBB" strings (up to 64).
+    supersample: Source pixels per output pixel on each axis, 1 to 16 (default 8).
+    remove_background: Make a flat border-coloured background transparent (default True).
+    outline: "outer" adds a keyline around the figure (default), "none" does not.
+    outline_strength: How far the keyline colour moves toward `ink`, 0 to 1.
+    ink: Keyline colour the edge colours darken toward.
+    detail: 0 to 1; how strongly a small, different colour beats the block's majority.
+    cleanup: Absorb isolated near-duplicate pixels (default True).
+    seed: Palette derivation seed.
+    overwrite: Replace `output` if it exists.
+
+| Parameter | Type | Required | Default |
+| --- | --- | --- | --- |
+| `source` | string | yes |  |
+| `output` | string | yes |  |
+| `width` | integer | yes |  |
+| `height` | integer | yes |  |
+| `colors` | integer | no | 20 |
+| `palette` | array<string> | no | _none_ |
+| `supersample` | integer | no | 8 |
+| `remove_background` | boolean | no | True |
+| `outline` | string | no | outer |
+| `outline_strength` | number | no | 0.62 |
+| `ink` | string | no | #241a2e |
+| `detail` | number | no | 0.4 |
+| `cleanup` | boolean | no | True |
+| `seed` | integer | no | 0 |
+| `overwrite` | boolean | no | False |
+
+
+### `svg_to_pixel_art`
+
+Turn an SVG drawing into true pixel art: a layered .aseprite on a fixed pixel grid.
+
+This is the route for detailed subjects (a full character, a monster, a prop with
+form): draw the subject as SVG shapes, where curves, overlaps and clipped shade shapes
+are easy, and let this reduce it to pixels. Each output pixel takes the palette colour
+that wins a vote over the block of source pixels it stands for; a colour far from the
+block's average is favoured (`detail`) so a thin dark line or a bright catchlight is
+not outvoted. A lone pixel nearly the colour of its surroundings is absorbed; a lone
+pixel that differs a lot (an eye, a glint) is kept.
+
+How to draw for it, learned from measured results:
+  * Use a viewBox with the same aspect as `width` x `height`. The figure should fill
+    it, leaving about 1/50 of margin for the keyline.
+  * Size matters more than anything: a face or a hand is decided pixel by pixel.
+    Under about 48 px tall expect to refine it by hand; 64 to 96 px holds a drawing
+    with eyes, fingers and a belt buckle; a full character of 48 x 72 is the practical
+    minimum with a face.
+  * Strokes: use thin outlines or none, and let `outline="outer"` draw the keyline. A
+    stroke thicker than one output pixel eats the small shapes inside it.
+  * Shade with flat shapes (a lit side, a shadow side, a core shadow), not gradients:
+    a gradient turns into noisy bands once the palette is small.
+  * Not allowed in the SVG: text, images, scripts, animation, links to anything outside
+    the drawing (only `#id`), a doctype or entities.
+  * Layers: wrap groups as `<g id="layer-body">`, `<g id="layer-weapon">`... bottom to
+    top. Each becomes its own Aseprite layer (gradients and clip paths in `<defs>` are
+    shared). Without any, the drawing is one layer `art`. The keyline is a layer
+    `outline` on top.
+
+Args:
+    svg: The SVG markup (at most 1,000,000 characters).
+    output: Destination .aseprite path (no-clobber unless overwrite).
+    width: Final canvas width in pixels, 4 to 256, including the 1 px keyline margin.
+    height: Final canvas height in pixels, 4 to 256.
+    colors: Palette size to derive from the drawing, 2 to 64 (default 20). Ignored when
+        `palette` is given.
+    palette: Fixed palette as "#RRGGBB" strings (up to 64) to use instead of deriving
+        one, so a whole set of assets shares colours. Every pixel snaps to these.
+    supersample: Source pixels per output pixel on each axis, 1 to 16 (default 8).
+    outline: "outer" adds a keyline around the figure (default), "none" does not.
+    outline_strength: How far the keyline colour moves from the figure's edge colour
+        toward `ink`, 0 to 1 (default 0.62): each edge keeps its own hue, darkened.
+    ink: Keyline colour the edge colours darken toward.
+    detail: 0 to 1; how strongly a small, different colour beats the block's majority.
+        0 is plain majority vote (default 0.4).
+    cleanup: Absorb isolated near-duplicate pixels (default True).
+    seed: Palette derivation seed; the same drawing and seed give the same pixels.
+    overwrite: Replace `output` if it exists.
+
+| Parameter | Type | Required | Default |
+| --- | --- | --- | --- |
+| `svg` | string | yes |  |
+| `output` | string | yes |  |
+| `width` | integer | yes |  |
+| `height` | integer | yes |  |
+| `colors` | integer | no | 20 |
+| `palette` | array<string> | no | _none_ |
+| `supersample` | integer | no | 8 |
+| `outline` | string | no | outer |
+| `outline_strength` | number | no | 0.62 |
+| `ink` | string | no | #241a2e |
+| `detail` | number | no | 0.4 |
+| `cleanup` | boolean | no | True |
+| `seed` | integer | no | 0 |
+| `overwrite` | boolean | no | False |
 
 
 ## Style profiles (SNES classic, SNES premium, HD-2D) and validation

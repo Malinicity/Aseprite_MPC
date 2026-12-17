@@ -30,6 +30,7 @@ dependencies = [
     # Present already as an mcp dependency; declared because the tool layer imports it
     # directly (BeforeValidator, to normalize an argument before its schema validates).
     "pydantic>=2.14.4",
+    "resvg-py>=0.5.0",
 ]
 
 [project.urls]

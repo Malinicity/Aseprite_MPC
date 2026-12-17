@@ -55,6 +55,7 @@ GROUPS = [
     ("batch", "Batch operations"),
     ("pgf_master", "PGF procedural worlds, characters, NPCs, monsters & SFX"),
     ("master_skill", "MasterSkill v4.0 guidance & manifest QA"),
+    ("vector_art", "Vector / image to pixel art (draw in SVG, get layered pixel art)"),
     ("style", "Style profiles (SNES classic, SNES premium, HD-2D) and validation"),
     ("aseprite_native", "Aseprite official API, CLI batch & native commands"),
     ("gui", "GUI companion mode"),

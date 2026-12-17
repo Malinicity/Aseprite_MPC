@@ -50,11 +50,13 @@ Workflow notes:
 
 Making art that holds up, learned from this server's own output:
   * Pick the route by subject. Detailed subjects (a full character, a scene) are where
-    hand-placed output has been weakest; when a source image exists, convert it with a
-    pixel-art converter such as PixelPrep, bring it in with `import_image` and limit
-    it with `quantize_palette`; a sprite on transparency then cleans up with
-    `remove_stray_pixels` and `normalize_edge_runs`. Icons, props and small sprites
-    draw well by hand, as below.
+    hand-placed output has been weakest. Draw them as SVG shapes (curves, overlaps and
+    flat shade shapes are easy there) and reduce the drawing with `svg_to_pixel_art`; a
+    picture that already exists goes through `image_to_pixel_art`. Both give a layered
+    sprite to refine as placed pixels, and `compare_with_reference` shows it next to a
+    reference at the same height. Keep a face or hand at 48 px tall or more, or expect to
+    redraw it by hand. A sprite on transparency cleans up with `remove_stray_pixels` and
+    `normalize_edge_runs`. Icons, props and small sprites draw well by hand, as below.
   * Plan colour first: one ramp per material from `generate_ramp` (set `chroma`, or
     its greys go neutral), and an outline colour darker than every ramp.
   * Block in the silhouette with shapes (`draw_ellipse_in_box`, `draw_rectangle`),
@@ -227,6 +229,9 @@ def portable_schema(schema: Any) -> Any:
 READ_ONLY_TOOLS = frozenset({
     "aseprite_manual_lookup",
     "assess_sprite",
+    # Renders the sprite and a reference image in Python and returns the picture; writes
+    # no file and saves nothing.
+    "compare_with_reference",
     "diff_sprites",
     "get_cel",
     "get_palette",
