@@ -544,7 +544,7 @@ def compose(parts: list[dict], width: int, height: int, palette: dict[str, str],
     if keyline:
         ring: Pixels = {}
         shade: Pixels = {}
-        for cx, cy in covered:
+        for cx, cy in sorted(covered):  # fixed order: ties must not depend on the offset
             for n in ((cx + 1, cy), (cx - 1, cy), (cx, cy + 1), (cx, cy - 1)):
                 if n not in covered:
                     if not (0 <= n[0] < width and 0 <= n[1] < height):

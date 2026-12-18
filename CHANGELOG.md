@@ -40,6 +40,8 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- `compose_sprite_parts`: with `keyline` and `outline_style="material"`, a corner pixel touching two
+  materials could change tint when only `offset` or the canvas size changed.
 - `draw_curve` and `draw_polyline` refuse paths of absurd length instead of running until the timeout.
 - `draw_pixels`, `draw_polyline`, `draw_brush`, `draw_symmetric_pixels` and `set_tiles` name the
   malformed entry instead of raising a bare `KeyError`; `apply_color_curve` refuses bad points the

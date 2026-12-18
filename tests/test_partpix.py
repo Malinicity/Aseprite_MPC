@@ -409,3 +409,15 @@ def test_a_leaned_group_keeps_its_top_row_and_moves_its_bottom_row() -> None:
     assert pixels[(8, 2)] == GREEN and pixels[(11, 10)] == LIGHT
     with pytest.raises(ValidationFailed):
         partpix.animate(parts, 20, 20, PAL, {"walk": [{"lean": {"arm": 1.5}}]})
+
+def test_the_tinted_keyline_is_the_same_wherever_the_figure_stands() -> None:
+    # inner corners touch two materials at once: the tint they take must not depend on the offset
+    stairs = [{"name": "ab"[i % 2], "x": i * 2, "y": 20 - i * 2, "rows": [["22", "44"][i % 2]] * (i * 2 + 2)}
+              for i in range(10)]
+    seen = set()
+    for dx in range(2, 30, 3):
+        for dy in (3, 8, 17):
+            art = partpix.compose(stairs, 60, 60, {}, offset=(dx, dy), keyline=True,
+                                  materials={"12": "#3f6fa0", "34": "#a0522d"}, outline_style="material")
+            seen.add(frozenset((x - dx, y - dy, c) for (x, y), c in art.layers["keyline"].items()))
+    assert len(seen) == 1
