@@ -6,6 +6,29 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Removed
+
+The server registers **166 tools** (it was 191). Entries below that give a count, or name a
+tool listed here, describe the state at the time they were written.
+
+- **PGF generators** (`pgf_generate_asset`, `_character_views`, `_clip`, `_npc`, `_monster`,
+  `_world`, `_biome_pack` and `pgf_illuminate_asset`), with the vendored `src/pgf` engine and
+  `src/art_library`. Their output never reached the visual targets; use `make_rpg_character`
+  and `compose_sprite_parts`. `pgf_synthesize_sfx` stays, with the same name, arguments and
+  output bytes.
+- **Placeholder scaffolds**: `create_character_sprite`, `make_4_frame_idle_animation`,
+  `create_tileset_project`, `create_icon_set`, `create_rpg_item_sheet` and
+  `make_8_direction_walk_template`, and the asset spec tools (`plan_asset_spec`,
+  `build_asset_from_spec`, `validate_asset_spec`, `validate_asset_against_spec`).
+  `scaffold_cycle` stays.
+- **Minecraft tools**: `export_minecraft_texture`, `validate_minecraft_texture`,
+  `write_pack_mcmeta` and `write_texture_mcmeta`.
+- **Duplicate native commands**: `aseprite_run_command`, `aseprite_use_tool` and
+  `aseprite_cli_batch`; the drawing and export tools cover them. `aseprite_manual_lookup` stays.
+- **Dead code nothing reached**, and the old import paths `aseprite_mcp.config`, `errors`,
+  `luagen` and `runner` (import them from `aseprite_mcp.core`).
+- The closed v0.6.0 audit in `docs/audits/` and `scripts/assess_prop_example.py`.
+
 ### Added
 
 - **Animated RPG characters**: `make_rpg_character(animate=True)` writes tagged `idle` and

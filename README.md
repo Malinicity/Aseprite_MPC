@@ -49,15 +49,15 @@ and leave the source alone, and a handful never start Aseprite at all. See
 [what a tool call launches](docs/DEVELOPMENT.md#what-a-tool-call-launches) for which is
 which.
 
-- **191 tools** across every part of a sprite: drawing (pixel-perfect and anti-aliased),
+- **166 tools** across every part of a sprite: drawing (pixel-perfect and anti-aliased),
   custom brushes and symmetry, ramp-aware shading, selections that scope later edits,
   palettes, layers, frames, cels, animation tags, slices and 9-patch, effects, text,
   tilemaps, transforms, and export (per-layer, per-tag, sprite sheets, GIF, onion-skin,
-  Godot, Minecraft). See the [tool catalogue](#tool-catalogue) or the full
+  Godot). See the [tool catalogue](#tool-catalogue) or the full
   [reference](docs/TOOLS.md).
-- **Whole assets in one call** - **workflow** tools scaffold and validate a character, an
-  icon set, a tileset or an eight-direction walk template, and a **batch op-runner**
-  applies hundreds of edits atomically in a single Aseprite process.
+- **Whole assets in one call**: `make_rpg_character` and `compose_sprite_parts` build game
+  sprites, **workflow** tools scaffold animation cycles and validate and bundle the result,
+  and a **batch op-runner** applies hundreds of edits atomically in a single Aseprite process.
 - **Shading that stays on the palette** - `shade_region_by_light` turns a flat region
   into a lit form from a ramp and a light direction (with an optional second, weaker fill
   light so the shadow side stays readable), `gradient_map` brings imported or
@@ -534,7 +534,7 @@ on the sentence as well as on `trail_on_palette`'s counts, and the "crushed pale
 builds turned out to be clamps too: the two colours there that share a palette entry belong
 to different parts of the subject, so no copy merges because of the palette.
 
-### Scaffold a whole asset in one call
+### Finished sheets, checked before export
 
 <p align="center">
   <img src="docs/assets/showcase/item_sheet.png" width="620" alt="Pixel-art equipment sheet: a longsword, a kite shield, a great helm, a bronze key and a spell scroll, each shaded on its own ramps">
@@ -543,13 +543,11 @@ to different parts of the subject, so no copy merges because of the palette.
   <img src="docs/assets/showcase/walk8_sheet.png" width="640" alt="Eight-direction sheet: one creature facing each compass point, one frame and animation tag per direction">
 </p>
 <p align="center">
-  <sub><code>create_rpg_item_sheet</code> lays out a named slice per item and
-  <code>make_8_direction_walk_template</code> generates the frames <strong>and one
-  animation tag per direction</strong>; both are then drawn into with the drawing and
-  shading tools. Each part carries its own ramp, so the sword's steel, brass, leather and
-  gem are shaded independently, and the generator
-  <a href="scripts/showcase/items.py">asserts per cell</a> that no colour from one item
-  reached another.</sub>
+  <sub>An equipment sheet and an eight-direction sheet with <strong>one animation tag per
+  direction</strong>, both drawn with the drawing and shading tools. Each part carries its
+  own ramp, so the sword's steel, brass, leather and gem are shaded independently, and the
+  generator <a href="scripts/showcase/items.py">asserts per cell</a> that no colour from one
+  item reached another.</sub>
 </p>
 
 ```text
@@ -601,7 +599,7 @@ part, not on the right *side* of it.
   <img src="assets/skeleton.png" width="128" alt="Pixel-art skeleton">
 </p>
 <p align="center">
-  <sub>The eight-direction template playing through, and a skeleton. Both are shown at
+  <sub>The eight-direction sheet playing through, and a skeleton. Both are shown at
   four times their native 32x32, because a pixel grid resampled by a fraction is a blurred
   one: every width here is a whole multiple of the sprite's own size.</sub>
 </p>
@@ -621,8 +619,8 @@ part, not on the right *side* of it.
 ## Install
 
 ```bash
-git clone https://github.com/MalloyTheDev/aseprite-mcp.git
-cd aseprite-mcp
+git clone https://github.com/Malinicity/Aseprite_MPC.git
+cd Aseprite_MPC
 uv sync --locked
 ```
 
@@ -651,25 +649,13 @@ can fail with "os error 32"; see [the Windows note in CONTRIBUTING.md](CONTRIBUT
 
 ### Release versus main
 
-The clone above is `main`, which can be ahead of the latest release, v0.11.0. If you want
-the release, pin it:
+This repository is a fork of [MalloyTheDev/aseprite-mcp](https://github.com/MalloyTheDev/aseprite-mcp)
+with the MasterSkill, sound-effect, manual, character and scene tools added. It has no tagged
+releases of its own: run `main`. The upstream releases do not contain
+those additions. `health_check` reports `tools_registered`, which is 166 here.
 
-```bash
-git clone --branch v0.11.0 https://github.com/MalloyTheDev/aseprite-mcp.git
-cd aseprite-mcp && uv sync --locked
-# or, with no clone (uv fetches and caches that tag):
-uvx --from git+https://github.com/MalloyTheDev/aseprite-mcp@v0.11.0 aseprite-mcp
-```
-
-Always give `--from`. The bare name `aseprite-mcp` on PyPI is a different, unrelated project,
-so `uvx aseprite-mcp` would run someone else's code, not this server.
-
-To tell which release a running server is, ask for `health_check` and read `version` and
-`tools_registered`: v0.11.0 reports `version` 0.11.0 and `tools_registered` 165. v0.10.0 registers 152
-and reports its version as 0.9.0, which was a bug in that release. A checkout of `main` keeps
-reporting the latest release's version until the next one is cut, so quote the commit as
-well when you report a problem from `main`. The PGF, MasterSkill and native-command tools
-and `get_tileset` (19 of the 191 listed here) are not in v0.11.0.
+The bare name `aseprite-mcp` on PyPI is a different, unrelated project, so always give `--from`
+if you run it without a clone.
 
 ## Configuration
 
@@ -760,34 +746,25 @@ like.
 
 ## High-level workflows
 
-Beyond the low-level tools, a few **workflow tools** scaffold a whole asset in one call
+Beyond the low-level tools, a few **workflow tools** cover the steps around the drawing
 and return a manifest (created files, paths, frames, tags, dimensions, and suggested next
 steps) so an agent can keep going. They compose the low-level tools:
 deterministic scaffolding, no AI generation.
 
 | Tool | Description |
 | --- | --- |
-| `create_character_sprite` | Transparent canvas + body/details layers + a generated shading ramp + an outlined placeholder. |
-| `make_4_frame_idle_animation` | Turn a 1-frame sprite into a 4-frame idle "bob" loop with a tag. |
 | `scaffold_cycle` | Scaffold a named cycle (`walk`, `run`, `idle`, `attack`, `hurt`, `death`) at its conventional frame count, one tag per phase (`walk_contactL`, `walk_downL`, ...), durations shaped by a timing curve rather than uniform, and loop or one-shot set correctly: attack, hurt and death are one-shots. |
-| `create_tileset_project` | Canvas + tilemap layer + a starter tileset (grass/dirt/water/stone, or your own). |
-| `create_icon_set` | Grid sheet of icon cells, each a placeholder inside a named slice (`icon_0`, …). |
-| `create_rpg_item_sheet` | Grid sheet with a named slice per item (sword/shield/potion/…). |
-| `make_8_direction_walk_template` | 8-direction walk template: frames + one tag per direction (N/NE/E/…). |
 | `export_game_asset_bundle` | PNG + animated GIF + sprite sheet (+ JSON) + per-tag GIFs + `manifest.json`. Assesses every frame first and refuses on a measured defect (an absent keyline, or with `ramp`, a pixel off it) unless `allow_defects=True`; every other reading is listed in the manifest's `assessment`. `subject` is `"character"` (default) or `"prop"`, which withholds both the limb-separation ("masses have fused") finding and the character keyline findings. |
 | `export_godot_spriteframes` | Godot 4 `SpriteFrames` resource (.tres) + packed sheet; one animation per tag, timed from frame durations. |
 | `export_slice_metadata` | Engine-agnostic `<sprite>_slices.json`: hitbox/hurtbox/collision/attach/9-slice/pivot from slice names or JSON data. |
 | `validate_sprite_for_game_export` | Check a sprite is game-ready (dimensions/tile multiple, colour mode, frames, required tags, transparency, palette budget, exports exist) → pass/fail report. |
-| `validate_asset_spec` / `plan_asset_spec` / `build_asset_from_spec` | Describe an asset once (`aseprite_mcp.asset_spec.v1`), then validate it, dry-run the plan, or build it (structure only, canvas/layers/frames/tags/slices/palette + exports; you draw the art). |
-| `validate_asset_against_spec` | Closes the loop: does the sprite that got built actually match the spec it was built from. Canvas, layer names, frame count, tags, slices, palette capacity. Reports what it checked as well as what failed, so "nothing was wrong" and "nothing was checked" cannot be confused. |
 
 > "Make me an idle-animated hero and a game-ready bundle."
 
-1. `create_character_sprite("hero", 32, 32, base_color="#3878c8")` builds layers, palette and a placeholder.
-2. Draw the character on the `body` / `details` layers (low-level tools).
-3. `make_4_frame_idle_animation("hero.aseprite")` makes a 4-frame loop tagged `idle`.
-4. `validate_sprite_for_game_export("hero.aseprite", expected_width=32, required_tags=["idle"])` confirms it is game-ready.
-5. `export_game_asset_bundle("hero.aseprite", scale=8)` judges every frame, then writes PNG/GIF/sheet+JSON/manifest into `hero_bundle/`. A defect refuses the bundle with the frames and the fix named; the manifest's `assessment` lists the readings worth a look that do not block it.
+1. `make_rpg_character("hero.aseprite", animate=True, include_parts=True)` builds the hero with idle and walk frames, and returns the parts for editing.
+2. Refine it with the drawing and shading tools.
+3. `validate_sprite_for_game_export("hero.aseprite", required_tags=["idle"])` confirms it is game-ready.
+4. `export_game_asset_bundle("hero.aseprite", scale=8)` judges every frame, then writes PNG/GIF/sheet+JSON/manifest into `hero_bundle/`. A defect refuses the bundle with the frames and the fix named; the manifest's `assessment` lists the readings worth a look that do not block it.
 
 ### Bring art in from elsewhere
 
@@ -826,7 +803,7 @@ consistent as it grows. Always present: `ok`, `schema_version`, `kind`, `created
 `selection_applied` and `linked_frames_also_changed`. Top level rather than in a `pixels`
 section of their own, because the sections above each describe the *product* while these
 are a verdict on the *call*, and because every other result in this server reports them
-there: one rule reads them across all 191 tools. They are **absent rather than zero**, so a
+there: one rule reads them across all 166 tools. They are **absent rather than zero**, so a
 key that is present at all means there is something to read, and a tool that writes no
 pixels grows no `0` that reads as a claim about pixels. `apply_operations` used to drop
 them, which let a batch report `status: applied` for an op whose every pixel an active
@@ -1116,14 +1093,6 @@ entry.
 | `import_image` | Build an editable `.aseprite` from a flat image. |
 | `import_spritesheet` | Slice a sprite sheet image into frames, one per cell: a strip, a column or a grid. |
 
-### Minecraft resource packs
-| Tool | Description |
-| --- | --- |
-| `export_minecraft_texture` | Export a sprite into a resource pack at its correct texture path. |
-| `validate_minecraft_texture` | Check a sprite against Minecraft's texture rules before it ships. |
-| `write_pack_mcmeta` | Write `pack.mcmeta`, the file that makes a directory a resource pack. |
-| `write_texture_mcmeta` | Write the `<texture>.png.mcmeta` sidecar for an animated texture. |
-
 ### Reference / rotoscope
 | Tool | Description |
 | --- | --- |
@@ -1135,24 +1104,11 @@ entry.
 | --- | --- |
 | `apply_operations` | Apply many edits to one sprite atomically in a single process (`dry_run` to validate only). See [Batch operations](#batch-operations). |
 
-### PGF procedural worlds, characters, NPCs, monsters & SFX
-
-Deterministic generators: the same arguments and seed give the same pixels. Character,
-NPC, monster and prop bases are 96×96. Everything is no-clobber by default, and a call that
-would replace any of its outputs is refused before it writes the first one. Writing the
-`.aseprite` needs Aseprite; pass `materialize_aseprite=False` for PNG output only.
+### Procedural sound effects
 
 | Tool | Description |
 | --- | --- |
-| `pgf_generate_asset` | Generate a semantic 96×96 PGF asset base (PNG + optional Region-layered `.aseprite`). |
-| `pgf_generate_character_views` | Generate all 4 directional views (right, left, front, back) for a character/NPC. |
-| `pgf_generate_clip` | Generate an animated PGF motion clip (`idle`, `walk`, `pulse`) with tags and layered `.aseprite`. |
-| `pgf_generate_world` | Compile a deterministic PGF world with seamless 16×16 autotiling, collision mask, and route. |
-| `pgf_illuminate_asset` | Apply PGF discrete palette-index illumination without alpha blur. |
-| `pgf_synthesize_sfx` | Synthesize a deterministic procedural 16-bit PCM WAV sound effect (`step`, `spark`, `chime`). |
-| `pgf_generate_monster` | Generate a semantic monster sprite or 8-frame clip (`beast`, `slime`, `golem`, `wraith`). |
-| `pgf_generate_npc` | Generate a role-styled NPC base (`villager`, `guard`, `mage`, `merchant`) with semantic layers. |
-| `pgf_generate_biome_pack` | Generate a biome pack: world, environment, NPC and monster, plus a manifest validated by MasterSkill (the manifest needs `world.aseprite`, so it is skipped with `materialize_aseprite=False`). |
+| `pgf_synthesize_sfx` | Synthesize a deterministic procedural 16-bit PCM WAV sound effect (`step`, `spark`, `chime`): the same arguments and seed give the same bytes. No-clobber by default; needs no Aseprite. |
 
 ### MasterSkill v4.0 guidance & manifest QA
 
@@ -1197,13 +1153,10 @@ For top-down scenes (the ref 4 / Epic RPG style): a terrain is a texture, an edg
 | `compose_scene` | Compose a text-map scene (terrains with edges and corners, SVG or hand-drawn pixel-map props, decor, exact placements, UI overlays with a pixel font) into `ground`, `props` and `ui` layers of an `.aseprite` on a closed palette. |
 | `make_ui_panel` | Draw a framed panel (outline, border, bevel, optional studs and slot grid) and report its 9-slice margin. |
 
-### Aseprite official API, CLI batch & native commands
+### Aseprite official API manual
 | Tool | Description |
 | --- | --- |
 | `aseprite_manual_lookup` | Query the bundled official Aseprite Lua API & `app.command.*` manual. |
-| `aseprite_run_command` | Execute an allowlisted `app.command.*` that edits the open sprite (`Flip`, `CanvasSize`, `HueSaturation`, ...). Scripts, open/save/export and commands that take a path are refused. |
-| `aseprite_use_tool` | Paint using Aseprite's native `app.useTool`. The `gradient` tool and `shading` ink are refused: they crash headless Aseprite. |
-| `aseprite_cli_batch` | Batch export: per layer, tag or frame from a pattern, or a plain filename through Aseprite's CLI with `--trim`, `--sheet` and `--data`. Inside the workspace and no-clobber by default. |
 
 ### GUI companion mode
 | Tool | Description |
@@ -1290,20 +1243,18 @@ src/aseprite_mcp/
                   paths + the no-clobber check), limits, errors, models, luagen
                   (Python->Lua + the shared PRELUDE), runner (run_lua / run_cli,
                   sentinel parsing), oplib (the batch op registry), manifest,
-                  validation, asset_spec, minecraft, engines/ and slice_metadata
+                  validation, engines/ and slice_metadata
                   (engine export formats), ramps, indexed and lighting (colour
                   and light arithmetic), quality and spritediff (the measurements),
                   loopcheck, timing, frameops, motion and inbetween (animation maths),
-                  pgf_bridge (PGF frames -> Aseprite Lua), skill_data (locates the
+                  sfx (sound synthesis), skill_data (locates the
                   MasterSkill documents)
   tools/          one module per domain: sprite, inspect, layers, frames, tags,
                   cels, animation, drawing, brushes, shading, selection, effects,
                   text, tilemap, image, palette, slices, transform, export,
-                  export_presets, minecraft, reference, workflow, asset_spec,
-                  batch, pgf_master, master_skill, aseprite_native, gui, health
+                  export_presets, reference, workflow,
+                  batch, sfx, master_skill, aseprite_native, gui, health
                   (+ common.py)
-src/pgf/          vendored PGF engine: deterministic assets, worlds, lighting, audio
-src/art_library/  vendored art recipes the PGF tools draw with
 master_skill/     MasterSkill documents, templates, validator and Aseprite API manual
 docs/TOOLS.md     full auto-generated tool reference, every registered tool
 docs/CLIENTS.md   per-client setup, transports, and what to do when a client

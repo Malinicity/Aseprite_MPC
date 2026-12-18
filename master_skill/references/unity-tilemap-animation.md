@@ -9,7 +9,7 @@
 
 ## TileSets importados y RuleTiles
 
-- Malloy `create_tileset_project` hace un scaffold Aseprite. Dibujar cada tile real; `create_tilemap_layer` y `paint_tile_pixels` operan en tiles de Aseprite. Repetición 3×3 y transiciones de terrenos 5×5 obligatorias.
+- Dibujar cada tile real en Aseprite; `create_tilemap_layer` y `paint_tile_pixels` operan en tiles de Aseprite. Repetición 3×3 y transiciones de terrenos 5×5 obligatorias.
 - Unity importador Aseprite: **modo Tile Set** puede generar Tiles y Tile Palette para tilesets compatibles; las generaciones automáticas se ampliaron durante Unity 6.1. Ver versión exacta y tamaños de tiles; documentación previa señala que varios tile sizes en un asset pueden colapsar al primer tamaño.
 - Rule Tile es componente de `com.unity.2d.tilemap.extras` (6.6: 9.0.1), pero **no nace automáticamente de los tiles de Aseprite**. Producir tabla de vecinos/corners y mapear a reglas explícitas. No prometer un «47-blob» funcional solo por tener 47 imágenes: revisar máscara de vecinos, prioridad de reglas y cobertura. `Rule Override Tile` es para variantes estructuradas.
 - Una escena de bioma jugable requiere Grid/Tilemap, TilemapCollider2D/CompositeCollider2D si aplica, colliders de paredes, sorting por pivote/axis y entradas de NPC. Aseprite exporta arte, no física ni navegación.

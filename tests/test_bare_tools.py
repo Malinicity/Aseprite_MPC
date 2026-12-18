@@ -1,8 +1,8 @@
-"""The eight tools no test named.
+"""The tools no test named.
 
 A census of the registry against `tests/` turned up eight of the 152 tools that no test
 mentioned at all: `adjust_hue_saturation`, `duplicate_layer`, `merge_layer_down`,
-`fill_tile`, `fill_tilemap`, `flatten_sprite`, `load_palette` and `plan_asset_spec`.
+`fill_tile`, `fill_tilemap`, `flatten_sprite` and `load_palette` (an eighth has since gone).
 Untested is not the same as broken, and most of these turn out to work, but a server whose
 whole premise is that it measures what it drew should not have eight tools nobody measured.
 
@@ -13,9 +13,6 @@ flatten preserves the composite rather than only the top layer, that an in-place
 load does not move the art. Those are the claims a caller relies on and the ones a
 plausible-looking implementation gets wrong.
 
-`plan_asset_spec` needs no editor, so it carries `@pytest.mark.pure` and runs in CI with
-the rest of the pure tier. The allowlist in `conftest.py` speaks about whole files and this
-file is mostly editor-driven, so the marker is the right half of that mechanism.
 """
 
 from __future__ import annotations
@@ -26,7 +23,6 @@ import pytest
 
 from aseprite_mcp.core.errors import LuaToolError
 from aseprite_mcp.tools import (
-    asset_spec,
     drawing,
     effects,
     inspect,
@@ -357,62 +353,3 @@ def test_a_tile_index_the_tileset_does_not_have_is_refused(tilemap_sprite):
         tilemap.fill_tile(tilemap_sprite, "tiles", 99, RED)
     with pytest.raises(LuaToolError, match=r"No tile at index"):
         tilemap.fill_tilemap(tilemap_sprite, "tiles", 99)
-
-
-# ===== asset_spec.plan_asset_spec, which launches nothing =============================
-
-
-# A spec the validator accepts. The first draft used `kind: "icon"`, which is not one of
-# the seven, and `validate_spec` said so with the list of valid kinds: that refusal is
-# itself the behaviour the invalid-spec test below pins.
-SPEC = {
-    "schema": "aseprite_mcp.asset_spec.v1",
-    "name": "plan_probe",
-    "kind": "icon_set",
-    "icon_size": 16,
-    "count": 4,
-    "palette": ["#1d2b53", "#ff004d"],
-}
-
-
-@pytest.mark.pure
-def test_planning_a_spec_launches_nothing_and_names_real_tools():
-    """The dry run's whole value is that it is checkable without an editor.
-
-    So the assertion is that every step names a tool that actually exists in the registry.
-    A plan that names a tool nobody can call is worse than no plan: it reads as a promise.
-    """
-    import asyncio
-
-    from aseprite_mcp.server import mcp
-
-    result = asset_spec.plan_asset_spec(SPEC)
-
-    assert result["dry_run"] is True
-    assert result["kind"] == "asset_spec"
-    steps = result["plan"]
-    assert steps, "a valid spec should plan at least one step"
-
-    registry = {tool.name for tool in asyncio.run(mcp.list_tools())}
-    named = [step["tool"] for step in steps]
-    assert set(named) <= registry, f"plan names tools that do not exist: {set(named) - registry}"
-    for step in steps:
-        assert step["purpose"].strip(), f"a step with no stated purpose: {step}"
-
-
-@pytest.mark.pure
-def test_planning_an_invalid_spec_returns_the_validation_report_instead():
-    """Documented behaviour, and the branch a caller hits by getting the spec wrong."""
-    result = asset_spec.plan_asset_spec({"name": "broken"})
-
-    assert "plan" not in result
-    assert result["validation"]["passed"] is False
-    assert result["validation"]["errors"], "a failed validation must say what is wrong"
-
-
-@pytest.mark.pure
-def test_planning_is_a_pure_function_of_the_spec():
-    """Called twice, the same plan. A dry run that is not reproducible is not a plan."""
-    first = asset_spec.plan_asset_spec(SPEC)
-    second = asset_spec.plan_asset_spec(SPEC)
-    assert first["plan"] == second["plan"]

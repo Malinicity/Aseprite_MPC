@@ -1,5 +1,5 @@
 """Redraw the 8-direction showcase: one creature, eight facings, on the real template."""
-from aseprite_mcp.tools import drawing, effects, export, palette, shading, sprite, workflow
+from aseprite_mcp.tools import batch, drawing, effects, export, frames, palette, shading, sprite
 
 NAME = "walk8.aseprite"
 SIZE = 32
@@ -26,8 +26,14 @@ def disc(cx, cy, rx, ry):
 
 
 sprite.create_sprite(NAME, SIZE, SIZE, overwrite=True)
-workflow.make_8_direction_walk_template(NAME, frames_per_direction=1,
-                                        frame_duration_ms=180, directions=DIRS)
+# One frame per facing, each under its own tag.
+batch.apply_operations(NAME, [
+    {"op": "add_frame", "args": {"duration_ms": 180, "copy_from": 1}} for _ in DIRS[1:]
+] + [
+    {"op": "add_tag", "args": {"name": d, "from": i, "to": i, "direction": "forward"}}
+    for i, d in enumerate(DIRS, start=1)
+])
+frames.set_all_frame_durations(NAME, 180)
 
 for index, name in enumerate(DIRS, start=1):
     dx, dy = VEC[name]

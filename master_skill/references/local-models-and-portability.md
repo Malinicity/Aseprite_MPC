@@ -5,7 +5,7 @@ Un modelo local ejecutado con Ollama, LM Studio, llama.cpp, vLLM o similares **n
 ## Requisitos mínimos en runtime
 
 - Invocación MCP real con schemas y manejo de resultados de error, archivos, imágenes y text blobs.
-- Budget de contexto suficiente para instrucciones + tools; si el host no reduce la superficie, 165 herramientas son problemáticas para modelos pequeños. Usar herramienta por etapas o filtrado de tools en host si existe.
+- Budget de contexto suficiente para instrucciones + tools; si el host no reduce la superficie, 166 herramientas son problemáticas para modelos pequeños. Usar herramienta por etapas o filtrado de tools en host si existe.
 - Visión real end-to-end: el **modelo** debe ver la imagen PNG del resultado `render_preview`, no una descripción inventada. Sin esto no se aprueba calidad estética.
 - Autorización explícita para ejecutar Python/PowerShell, instalar deps o editar proyectos. Skill no transporta privilegios.
 - Versiones de Aseprite y recursos por cliente detectadas antes del trabajo. Si Claude usa una ejecución remota, su Python local puede no ser el de Windows.

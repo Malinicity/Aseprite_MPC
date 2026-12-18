@@ -46,33 +46,9 @@ CORE_MODULES_FLOOR = frozenset({
     "aseprite_mcp.core.validation",
 })
 
-# The public names each backwards-compat shim must keep re-exporting.
-SHIM_EXPORTS = {
-    "aseprite_mcp.config": ["find_aseprite", "resolve"],
-    "aseprite_mcp.errors": ["AsepriteMCPError", "WorkspaceError"],
-    "aseprite_mcp.luagen": ["to_lua"],
-    "aseprite_mcp.runner": ["AsepriteError", "run_cli", "run_lua"],
-}
-
-
 @pytest.mark.parametrize("name", CORE_MODULES)
 def test_core_modules_import(name):
     assert importlib.import_module(name) is not None
-
-
-@pytest.mark.parametrize("module,names", sorted(SHIM_EXPORTS.items()))
-def test_backwards_compatible_top_level_imports(module, names):
-    """The pre-`core/` import paths must keep working for existing callers."""
-    mod = importlib.import_module(module)
-    missing = [n for n in names if not hasattr(mod, n)]
-    assert not missing, f"{module} no longer re-exports {missing}"
-
-
-def test_error_alias_survives():
-    from aseprite_mcp.core.errors import AsepriteMCPError
-    from aseprite_mcp.runner import AsepriteError
-
-    assert AsepriteError is AsepriteMCPError
 
 
 def test_the_core_module_list_is_discovered_and_complete():
@@ -223,14 +199,6 @@ def test_the_tools_an_agent_calls_after_every_pass_are_read_only():
 
     for name in ("assess_sprite", "diff_sprites", "get_selection"):
         assert name in READ_ONLY_TOOLS, f"{name} writes nothing and should say so"
-
-
-def test_the_spec_check_is_read_only():
-    """Named for the same reason as the three above: it reads a sprite and compares it with
-    a spec, and it shipped without the annotation anyway."""
-    from aseprite_mcp.app import READ_ONLY_TOOLS
-
-    assert "validate_asset_against_spec" in READ_ONLY_TOOLS
 
 
 def test_every_read_only_tool_actually_exists():

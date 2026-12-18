@@ -95,7 +95,7 @@ El reporte de capacidades es **autodeclarado**, no un handshake MCP; no certific
 - `references/client-compatibility.md`, `client-mcp-configuration.md`, `client-runtime-gates.md`, `local-models-and-portability.md`, `client-security.md`: host portable.
 - `references/godot-export.md`, `unity-6-export.md`, `cross-engine-parity.md`: integración independiente de motores.
 - `references/snes-hd-style.md`, `eastward-cinematic-style.md`, `art-direction.md`, `character-animation.md`, `tiles-biomes.md`, `portfolio-consistency.md`: diseño y producción artística.
-- `references/style-profiles.md`: perfiles SNES clásico / SNES premium / HD-2D con presupuestos y su origen; `references/pgf-workflow.md`: generadores PGF, coherencia vistas-clips y límites.
+- `references/style-profiles.md`: perfiles SNES clásico / SNES premium / HD-2D con presupuestos y su origen.
 - `scripts/install_skill.py`: instalador transaccional multiplataforma. `install.ps1`: wrapper Windows.
 - `scripts/generate_mcp_configs.py`: fragmentos de configuración MCP sin escritura de settings.
 - `scripts/validate_assets.py`, `audit_malloy_checkout.py`, `audit_unity_project.py`: validación del pipeline heredada.

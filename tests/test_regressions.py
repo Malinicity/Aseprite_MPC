@@ -4,8 +4,7 @@ import threading
 
 import pytest
 
-from aseprite_mcp.core.errors import ValidationFailed
-from aseprite_mcp.runner import AsepriteError
+from aseprite_mcp.core.errors import AsepriteError, ValidationFailed
 from aseprite_mcp.tools import (
     brushes,
     drawing,
@@ -463,25 +462,6 @@ def test_a_merge_that_works_says_what_it_merged_into():
 
 
 # ===== the walk-cycle default, which was half a walk (#91) ===========================
-
-
-def test_a_walk_template_scaffolds_eight_frames_a_direction():
-    """8 is the convention: contact, down, pass, up for each leg.
-
-    The default was 4, which only reads as a walk mirrored on a side view, and an
-    8-direction sheet is by definition not that. Pinned because it is a number a caller
-    inherits silently: nothing in the old result said the sheet was half a walk.
-    """
-    from aseprite_mcp.tools import workflow
-
-    name = "r/walk8.aseprite"
-    sprite.create_sprite(name, 16, 16, overwrite=True)
-
-    manifest = workflow.make_8_direction_walk_template(name)
-
-    assert manifest["animation"]["frames_per_direction"] == 8
-    assert len(manifest["animation"]["directions"]) == 8
-    assert inspect.get_sprite_info(name)["frameCount"] == 64
 
 
 def test_mirror_layer_reports_the_mirror_that_fell_off_the_canvas():

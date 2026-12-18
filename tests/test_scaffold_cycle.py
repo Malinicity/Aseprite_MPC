@@ -172,22 +172,6 @@ def test_a_frameless_cycle_is_refused_before_aseprite_is_launched():
         workflow.scaffold_cycle("nope.aseprite", "walk", frames=10_000)
 
 
-@pytest.mark.pure
-def test_the_two_older_scaffolds_are_still_registered():
-    """`scaffold_cycle` lands beside them rather than over them.
-
-    #91 says it "replaces" the two, but removing a registered tool is a breaking change
-    for every caller of it, so that is the owner's call and not this change's. Pinned so
-    the replacement cannot happen by accident.
-    """
-    import aseprite_mcp.server  # noqa: F401  importing registers every tool
-    from aseprite_mcp.app import mcp
-
-    names = {tool.name for tool in mcp._tool_manager.list_tools()}
-    assert {"scaffold_cycle", "make_4_frame_idle_animation",
-            "make_8_direction_walk_template"} <= names
-
-
 # ===== and now for real, with the tags read back off the file =========================
 
 

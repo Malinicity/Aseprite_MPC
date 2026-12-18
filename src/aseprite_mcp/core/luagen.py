@@ -22,8 +22,7 @@ import secrets
 
 from .limits import MAX_DRAW_EXTENT_PIXELS, MAX_READ_REGION_PIXELS
 
-# Legacy un-nonced sentinels. Retained because `aseprite_mcp.luagen` re-exports them,
-# but no longer used to frame real output: see `new_nonce` for why.
+# Un-nonced sentinel stems. Real output is never framed with these alone: see `new_nonce`.
 RESULT_PREFIX = "@@ASEMCP@@"
 ERROR_PREFIX = "@@ASEMCP_ERR@@"
 

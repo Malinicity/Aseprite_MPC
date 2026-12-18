@@ -238,7 +238,7 @@ def draw_pixel_map(
     sprite up to about 128x128 (16,384 characters); one call draws at most 65,536 pixels,
     and a bigger map is refused with a suggestion to split it into bands. For larger work:
     author it small and enlarge it with `scale_sprite` (`method="nearest"` keeps the
-    pixels square); build repeating ground from tiles (`create_tileset_project`,
+    pixels square); build repeating ground from tiles (`create_tilemap_layer`,
     `paint_tile_pixels`, `set_tiles`); and for a symmetric subject draw one half and copy
     it across with `mirror_layer`, or place mirrored pixels with `draw_symmetric_pixels`.
     """

@@ -1,6 +1,6 @@
 # Configuración MCP por cliente (stdio local)
 
-**Principio:** configurar **una sola instancia lógica** Malloy por cliente, no mezclar con Pebbly ni Pixel Plugin. Con 165 herramientas la superficie es grande; limitar las herramientas del agente cuando el host lo soporte sin esconder las indispensables para el pipeline. Usar `uv --directory <CHECKOUT_MALLOY> run aseprite-mcp` para un checkout local inspeccionado, o adoptar `uvx` con una revisión fija conocida según docs de Malloy.
+**Principio:** configurar **una sola instancia lógica** Malloy por cliente, no mezclar con Pebbly ni Pixel Plugin. Con 166 herramientas la superficie es grande; limitar las herramientas del agente cuando el host lo soporte sin esconder las indispensables para el pipeline. Usar `uv --directory <CHECKOUT_MALLOY> run aseprite-mcp` para un checkout local inspeccionado, o adoptar `uvx` con una revisión fija conocida según docs de Malloy.
 
 ## Generar fragmentos compatibles sin modificar settings existentes
 

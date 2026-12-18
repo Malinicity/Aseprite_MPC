@@ -14,7 +14,7 @@ Aseprite permite scripting con Lua y CLI `--batch` para abrir, procesar, exporta
 
 **Dibujo no visible**: chequear layer/frames reales, op `pixels_written`, `pixels_clipped`, selección activa (`get_selection`), opacidad/cel; comparar `get_pixels` y `render_preview`.
 
-**Batch dice ok pero no dibuja**: `dry_run` es preflight estático; repasar `apply_operations(... dry_run=False)` y salida. Una op no permitida por `oplib` se rechaza, no se admite la totalidad de 165 funciones dentro de batch.
+**Batch dice ok pero no dibuja**: `dry_run` es preflight estático; repasar `apply_operations(... dry_run=False)` y salida. Una op no permitida por `oplib` se rechaza, no se admite la totalidad de las 166 funciones dentro de batch.
 
 **Gradiente/mirror UI no funciona**: `docs/HEADLESS.md` de Malloy demuestra que varias operaciones de UI de Aseprite fallan/crashean o devuelven no-op cuando se invocan bajo `-b`. Usar herramientas específicas de Malloy, como `fill_gradient`, `shade_region_by_light`, `draw_symmetric_pixels` que implementan lógica propia; no inventar Lua `app.command.PlayAnimation` como prueba.
 

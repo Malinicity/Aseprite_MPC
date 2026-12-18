@@ -5,18 +5,13 @@ from pathlib import Path
 import pytest
 
 from aseprite_mcp.core.errors import ExportError
-from aseprite_mcp.tools import export_presets, workflow
+from aseprite_mcp.tools import export_presets
 
 _REQUIRED = {"ok", "schema_version", "kind", "created_files", "suggested_next_actions", "warnings"}
 
 
-def _make_tagged_sprite(name):
-    workflow.create_character_sprite(name, 16, 16)
-    workflow.make_4_frame_idle_animation(f"{name}.aseprite")  # adds the "idle" tag
-
-
-def test_export_godot_spriteframes_writes_resource_and_sheet():
-    _make_tagged_sprite("w/gd")
+def test_export_godot_spriteframes_writes_resource_and_sheet(idle_sprite):
+    idle_sprite("w/gd")
     m = export_presets.export_godot_spriteframes("w/gd.aseprite", "w/gd.tres")
 
     assert set(m) >= _REQUIRED
@@ -37,8 +32,8 @@ def test_export_godot_spriteframes_writes_resource_and_sheet():
     assert 'path="res://gd.png"' in tres  # default texture res path = res://<sheet name>
 
 
-def test_texture_res_path_override():
-    _make_tagged_sprite("w/gd2")
+def test_texture_res_path_override(idle_sprite):
+    idle_sprite("w/gd2")
     m = export_presets.export_godot_spriteframes(
         "w/gd2.aseprite", "w/gd2.tres", texture_res_path="res://art/gd2.png"
     )
@@ -46,8 +41,8 @@ def test_texture_res_path_override():
     assert 'path="res://art/gd2.png"' in tres
 
 
-def test_preset_is_no_clobber():
-    _make_tagged_sprite("w/gd3")
+def test_preset_is_no_clobber(idle_sprite):
+    idle_sprite("w/gd3")
     export_presets.export_godot_spriteframes("w/gd3.aseprite", "w/gd3.tres")
     with pytest.raises(ExportError, match="already exists"):
         export_presets.export_godot_spriteframes("w/gd3.aseprite", "w/gd3.tres")

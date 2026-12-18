@@ -1,7 +1,7 @@
 """Redraw the tilemap showcase: four hand-painted tiles and a small scene."""
 import random
 
-from aseprite_mcp.tools import export, tilemap, workflow
+from aseprite_mcp.tools import export, sprite, tilemap
 
 NAME = "scene.aseprite"
 TS, COLS, ROWS = 16, 12, 8
@@ -40,9 +40,13 @@ def scatter(rows, colours, weights, seed_offset=0, block=2):
     return out
 
 
-made = workflow.create_tileset_project(NAME, tile_size=TS, columns=COLS,
-                                      rows=ROWS, overwrite=True)
-index = {t["name"]: t["index"] for t in made["tilemap"]["tiles"]}
+sprite.create_sprite(NAME, COLS * TS, ROWS * TS, "rgb", overwrite=True)
+tilemap.create_tilemap_layer(NAME, LAYER, TS, TS, COLS, ROWS)
+# A flat colour per tile to start; the painting below replaces it pixel by pixel.
+STARTERS = {"grass": "#5ac54f", "dirt": "#a05b53", "water": "#3978a8", "stone": "#94b0c2"}
+index = {name: tilemap.add_tile(NAME, LAYER, colour)["index"]
+         for name, colour in STARTERS.items()}
+tilemap.fill_tilemap(NAME, LAYER, index["grass"])
 print("tiles:", index)
 
 # --- grass: a dark base, lit blades, and a bright tip here and there ------------------

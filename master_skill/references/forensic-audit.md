@@ -1,5 +1,7 @@
 # Auditoría forense estática | Corte 2026-11-11
 
+> **Nota de este fork (2026-12-18):** informe histórico sobre el commit fijado. El fork ya no incluye las plantillas de relleno, las herramientas de Minecraft, el asset spec, los generadores PGF (salvo sonido) ni tres comandos nativos; el inventario vigente está en `references/malloy-integration.md`.
+
 > **Alcance y honestidad:** inventario completo de los árboles remotos vía API GitHub, lectura del código de ruta crítica y todos los SKILL.md relevantes; inspección de pruebas/CI, manifests, configuración, dependencias y riesgos. NO se ejecutaron las suites de los repos de terceros, ni Aseprite, ni Godot en este entorno. Inventariar 862 archivos NO equivale a leer línea por línea cada uno. Este informe es una auditoría estática **dirigida por riesgos y alcance funcional** con evidencias fijadas a commits, no una certificación de seguridad ni un pentest dinámico. No se encontraron pruebas de que todos los 165 comandos funcionen en la instalación concreta del usuario: `health_check` y pruebas de aceptación siguen obligatorios.
 
 ## Matriz de fuente fija

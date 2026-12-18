@@ -11,7 +11,7 @@ suggested_next_actions, warnings; the rest are included only when relevant):
     {
       "ok": True,
       "schema_version": "workflow_manifest.v1",
-      "kind": "character_sprite" | "idle_animation" | "tileset_project" | "game_asset_bundle",
+      "kind": "game_asset_bundle" | "validation" | "batch" | "engine_preset" | ...,
       "sprite": { "path", "width", "height", "color_mode", "frames", "layers", "tags" },
       "created_files": [ { "role", "path", "format" }, ... ],
       "exports":       [ { "role", "path", "format", "metadata_path"? }, ... ],
@@ -80,20 +80,11 @@ _COUNT_KEYS = (
 )
 
 VALID_KINDS = (
-    "character_sprite",
-    "idle_animation",
-    "tileset_project",
     "game_asset_bundle",
     "validation",
-    "icon_set",
-    "walk_template",
-    "rpg_item_sheet",
     "batch",
     "engine_preset",
     "engine_metadata",
-    "asset_spec",
-    "minecraft_pack",
-    "minecraft_texture",
     "animation_cycle",
 )
 FILE_ROLES = ("source_sprite", "preview_png", "image", "manifest", "engine_resource", "metadata")

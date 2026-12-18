@@ -15,7 +15,7 @@ Record reference, character id and silhouette signature; top-down 3/4 camera yaw
 
 An **idle** means breath/weight, blink or swaying cloth, with floor contact stable. Duplicating a cel and moving it down one pixel is useful as scaffolding, but does NOT constitute complete polished idle.
 
-A **walk** requires contact → down → pass → up → other contact/down/pass/up for a typical 8-frame cycle (variable by top-down view and speed). Every pose must have changed limb positions and center-of-mass progression; not eight copies with a vertical offset. One leg supports while the other passes; feet on planted contact frames must not skate. Keep torso height and volume physically consistent. Use `make_8_direction_walk_template` only to create slots/tags; author each direction's limbs and weights.
+A **walk** requires contact → down → pass → up → other contact/down/pass/up for a typical 8-frame cycle (variable by top-down view and speed). Every pose must have changed limb positions and center-of-mass progression; not eight copies with a vertical offset. One leg supports while the other passes; feet on planted contact frames must not skate. Keep torso height and volume physically consistent. Use `scaffold_cycle` only to create slots/tags; author each direction's limbs and weights.
 
 An **attack** requires anticipation → primary acceleration → hit/contact → recovery. Prefer clarity of hit moment over dense frames. Enemy attacks telegraph danger early and distinguish range/direction; omit repeated frames unless a true hold with explicit duration.
 
@@ -25,9 +25,9 @@ An **attack** requires anticipation → primary acceleration → hit/contact →
 
 ## 3. Aseprite/Malloy methods
 
-1. `create_sprite` or `create_character_sprite(with_placeholder=False)`; build editable layers such as `body`, `head`, `arm_far`, `leg_far`, `arm_near`, `leg_near`, `cape`, `fx` using `add_layer` and `add_group_layer`.
+1. `create_sprite` or `make_rpg_character(include_parts=True)`; build editable layers such as `body`, `head`, `arm_far`, `leg_far`, `arm_near`, `leg_near`, `cape`, `fx` using `add_layer` and `add_group_layer`.
 2. `generate_ramp`, `set_palette` before detailed work; manual `draw_pixel_map`, `draw_pixels`, `draw_polyline`, `fill_area`, `outline_smart`. `get_pixels(format="map")` for inspection of precise areas. Watch clipping fields.
-3. `make_8_direction_walk_template` for timeline only or `add_frame` and `add_tag` for custom directions; `copy_cel`/`link_cels` only for truly static components. Set timing using `set_frame_duration` or `apply_timing_curve` where appropriate.
+3. `scaffold_cycle` for timeline only or `add_frame` and `add_tag` for custom directions; `copy_cel`/`link_cels` only for truly static components. Set timing using `set_frame_duration` or `apply_timing_curve` where appropriate.
 4. For each tag: `validate_loop(filename, tag=..., loops=true|false)`, `export_motion_trail`, inspect key poses via `render_preview`. `validate_loop` warnings are observations when intentional; annotate waivers rather than blind passes.
 5. Before export, check `get_sprite_info` frames/tags/layers and `assess_sprite` for each distinct pose, not only frame 1.
 

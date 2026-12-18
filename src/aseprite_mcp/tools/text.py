@@ -18,7 +18,6 @@ from .drawing import _draw
 
 # Kept as a module-level alias: the old private name is referenced by tests and
 # was the documented ceiling before the limits module existed.
-_MAX_TEXT_PIXELS = MAX_TEXT_PIXELS
 
 
 def _render_text_pixels(text: str, scale: int, font, spacing: int, threshold: int):

@@ -34,17 +34,16 @@ editor launches nothing, whatever its class):
 
 | Class | Tools | Launches | Writes |
 | --- | --- | --- | --- |
-| Never launch Aseprite | `aseprite_manual_lookup`, `deselect`, `gui_available`, `list_sprites`, `master_skill_get_guidance`, `master_skill_validate_manifest`, `pgf_synthesize_sfx`, `plan_asset_spec`, `validate_asset_spec`, `write_pack_mcmeta`, `write_texture_mcmeta` | none | their own files, or nothing |
-| Launch read-only | `assess_sprite`, `diff_sprites`, `get_cel`, `get_palette`, `get_pixels`, `get_properties`, `get_selection`, `get_sprite_info`, `get_tilemap`, `get_tileset`, `health_check`, `list_palette_usage`, `list_slices`, `render_preview`, `validate_asset_against_spec`, `validate_loop`, `validate_minecraft_texture`, `validate_sprite_for_game_export` | at least one | nothing the caller owns |
-| Exports | every `export_*` tool: `export_frames`, `export_game_asset_bundle`, `export_gif`, `export_godot_spriteframes`, `export_layer`, `export_layers`, `export_minecraft_texture`, `export_motion_trail`, `export_onion_skin`, `export_png`, `export_slice_metadata`, `export_spritesheet`, `export_spritesheet_packed`, `export_tag_gif`, `export_tags` | at least one | other files; the source sprite is untouched |
+| Never launch Aseprite | `aseprite_manual_lookup`, `deselect`, `gui_available`, `list_sprites`, `master_skill_get_guidance`, `master_skill_validate_manifest`, `pgf_synthesize_sfx` | none | their own files, or nothing |
+| Launch read-only | `assess_sprite`, `diff_sprites`, `get_cel`, `get_palette`, `get_pixels`, `get_properties`, `get_selection`, `get_sprite_info`, `get_tilemap`, `get_tileset`, `health_check`, `list_palette_usage`, `list_slices`, `render_preview`, `validate_loop`, `validate_sprite_for_game_export` | at least one | nothing the caller owns |
+| Exports | every `export_*` tool: `export_frames`, `export_game_asset_bundle`, `export_gif`, `export_godot_spriteframes`, `export_layer`, `export_layers`, `export_motion_trail`, `export_onion_skin`, `export_png`, `export_slice_metadata`, `export_spritesheet`, `export_spritesheet_packed`, `export_tag_gif`, `export_tags` | at least one | other files; the source sprite is untouched |
 | Selection | `select_by_color`, `select_region`, `modify_selection`, `invert_selection` | at least one | only the `.msk` sidecar beside the sprite |
 | Editor window | `open_in_editor` | starts the GUI and does not wait for it | nothing |
 | Everything else | the remaining tools, which is most of them | at least one | open the sprite, edit it, and save it in place |
 
 Some tools change class with their arguments. `generate_ramp` and `ramp_between` launch
 Aseprite only when `apply` is not `"none"`. `apply_operations(dry_run=True)` launches
-nothing, and neither does a `pgf_*` generator called with `materialize_aseprite=False`.
-`aseprite_cli_batch` belongs with the exports. To check a tool yourself, wrap `aseprite_mcp.core.runner._run_bounded` with a
+nothing. To check a tool yourself, wrap `aseprite_mcp.core.runner._run_bounded` with a
 counter, as the [walkthrough](WALKTHROUGH.md#part-2-a-tool-that-edits-a-sprite-flip_sprite)
 does. The classes are not asserted by a test, so a new tool needs a line here only if it
 does not fit one of them.

@@ -3,14 +3,12 @@
 The caps are enforced before any path resolution or Aseprite launch, so the
 tool-level cases raise without a real Aseprite (the check fires first).
 
-Three groups:
+Two groups:
 
 * **collection limits**: how many items one call may carry;
 * **scalar limits**: the loop bounds and repetition counts that buy the same work
   from a single integer (a region's width, an outline's thickness, curve steps, a
-  palette size reached through an index);
-* **launch limits**: the workflow scaffolds, where one integer used to buy two
-  Aseprite process launches per frame.
+  palette size reached through an index).
 
 Where a cap is checked *at* its ceiling the Lua runner is stubbed out (the `lua`
 fixture), so the at-the-cap call genuinely succeeds instead of merely failing for a
@@ -21,7 +19,7 @@ import pytest
 
 from aseprite_mcp.core import limits, oplib
 from aseprite_mcp.core.errors import AsepriteMCPError, ValidationFailed
-from aseprite_mcp.tools import brushes, drawing, effects, palette, tilemap, workflow
+from aseprite_mcp.tools import brushes, drawing, effects, palette, tilemap
 
 
 @pytest.fixture
@@ -341,156 +339,6 @@ def test_region_height_only_is_bounded_too(lua):
         effects.fill_checkerboard("w/x.aseprite", "#000", "#fff", height=10**9)
 
 
-# ============================== workflow launch limits (#59) ================
-# `make_8_direction_walk_template` used to call add_frame + get_sprite_info once per
-# frame: two Aseprite process launches per frame, with nothing bounding the call as a
-# whole (the per-operation timeout applies to each launch individually). The fixture
-# below replaces every tool that would launch Aseprite with a counter, so the launch
-# count is observable without Aseprite.
-@pytest.fixture
-def launches(monkeypatch):
-    """Count the calls that would each be one Aseprite process launch."""
-    log = []
-    state = {"frames": 1}
-
-    def info(filename):
-        log.append(("get_sprite_info", None))
-        return {"path": filename, "width": 16, "height": 16, "colorMode": "rgb",
-                "frameCount": state["frames"], "layers": [{"name": "body"}],
-                "tags": [], "slices": []}
-
-    def apply_operations(filename, operations, dry_run=False):
-        log.append(("apply_operations", [op["op"] for op in operations]))
-        state["frames"] += sum(1 for op in operations if op["op"] == "add_frame")
-        return {"ok": True}
-
-    def durations(filename, duration_ms):
-        log.append(("set_all_frame_durations", duration_ms))
-        return {"ok": True}
-
-    def add_frame(filename, duration_ms=100, copy_from=None):
-        log.append(("add_frame", None))
-        state["frames"] += 1
-        return {"ok": True}
-
-    monkeypatch.setattr(workflow.inspect, "get_sprite_info", info)
-    monkeypatch.setattr(workflow.batch, "apply_operations", apply_operations)
-    monkeypatch.setattr(workflow.frames, "set_all_frame_durations", durations)
-    monkeypatch.setattr(workflow.frames, "add_frame", add_frame)
-    return log
-
-
-def _kinds(log):
-    return [name for name, _ in log]
-
-
-def _ops(log):
-    """Every batched op, in order, flattened across batches."""
-    return [op for name, payload in log if name == "apply_operations" for op in payload]
-
-
-def test_walk_template_past_the_frames_per_direction_cap():
-    with pytest.raises(ValidationFailed,
-                       match=r"frames_per_direction is 100; maximum is 32"):
-        workflow.make_8_direction_walk_template("w/x.aseprite", frames_per_direction=100)
-
-
-def test_walk_template_rejects_zero_frames_per_direction():
-    with pytest.raises(ValidationFailed, match=r"frames_per_direction is 0; minimum is 1"):
-        workflow.make_8_direction_walk_template("w/x.aseprite", frames_per_direction=0)
-
-
-def test_walk_template_past_the_direction_cap():
-    dirs = [f"d{i}" for i in range(limits.MAX_WALK_DIRECTIONS + 1)]
-    with pytest.raises(ValidationFailed,
-                       match=r"directions has 33 items; maximum is 32"):
-        workflow.make_8_direction_walk_template("w/x.aseprite", directions=dirs)
-
-
-def test_walk_template_caps_fire_before_anything_launches(launches):
-    with pytest.raises(ValidationFailed):
-        workflow.make_8_direction_walk_template(
-            "w/x.aseprite", frames_per_direction=1000,
-            directions=[f"d{i}" for i in range(1000)])
-    assert launches == [], "1000x1000 must be rejected pre-flight"
-
-
-def test_walk_template_at_both_caps_is_allowed(launches):
-    """32 directions x 32 frames = 1,024 frames, the most the two caps can ask for."""
-    dirs = [f"d{i}" for i in range(limits.MAX_WALK_DIRECTIONS)]
-    workflow.make_8_direction_walk_template(
-        "w/x.aseprite", frames_per_direction=limits.MAX_FRAMES_PER_DIRECTION,
-        directions=dirs)
-    assert len(_ops(launches)) == 1023 + 32  # 1024 frames (one existed) + a tag each
-
-
-def test_walk_template_default_still_works(launches):
-    m = workflow.make_8_direction_walk_template("w/walk.aseprite", frames_per_direction=4)
-    assert m["kind"] == "walk_template"
-    assert m["animation"]["directions"] == ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
-    assert len(_ops(launches)) == 31 + 8  # 32 frames (frame 1 exists) + 8 tags
-
-
-def test_walk_template_does_not_reread_state_per_frame(launches):
-    """The per-frame get_sprite_info was re-reading a count we can keep ourselves."""
-    workflow.make_8_direction_walk_template("w/walk.aseprite", frames_per_direction=4)
-    assert _kinds(launches).count("get_sprite_info") == 2  # opening count + final
-    assert "add_frame" not in _kinds(launches)             # no per-frame launch
-
-
-def test_walk_template_launches_scale_with_batches_not_frames(launches):
-    """4 frames and 1,024 frames must cost the same handful of launches."""
-    workflow.make_8_direction_walk_template("w/walk.aseprite", frames_per_direction=1,
-                                            directions=["N", "S"])
-    small = len(launches)
-    launches.clear()
-    workflow.make_8_direction_walk_template(
-        "w/walk.aseprite", frames_per_direction=limits.MAX_FRAMES_PER_DIRECTION,
-        directions=[f"d{i}" for i in range(limits.MAX_WALK_DIRECTIONS)])
-    big = len(launches)
-    # 1,024 frames is 1,055 ops, i.e. 3 batches of at most MAX_BATCH_OPERATIONS.
-    assert small == 4 and big == 6
-    batches = _kinds(launches).count("apply_operations")
-    assert batches == 3
-
-
-def test_walk_template_batches_respect_the_batch_cap(launches):
-    workflow.make_8_direction_walk_template(
-        "w/walk.aseprite", frames_per_direction=limits.MAX_FRAMES_PER_DIRECTION,
-        directions=[f"d{i}" for i in range(limits.MAX_WALK_DIRECTIONS)])
-    sizes = [len(payload) for name, payload in launches if name == "apply_operations"]
-    assert all(n <= limits.MAX_BATCH_OPERATIONS for n in sizes)
-
-
-def test_walk_template_adds_every_frame_before_any_tag(launches):
-    """Tags span frames that must already exist, so order inside the batch matters."""
-    workflow.make_8_direction_walk_template("w/walk.aseprite", frames_per_direction=2)
-    assert _ops(launches) == ["add_frame"] * 15 + ["add_tag"] * 8
-
-
-# --- the sibling grid-sheet scaffolds have the same per-item launch shape ---
-def test_icon_set_past_the_grid_cell_cap():
-    with pytest.raises(ValidationFailed, match=r"count is 1025; maximum is 1024"):
-        workflow.create_icon_set("w/icons", count=limits.MAX_GRID_CELLS + 1)
-
-
-def test_icon_set_rejects_zero_icons():
-    with pytest.raises(ValidationFailed, match=r"count is 0; minimum is 1"):
-        workflow.create_icon_set("w/icons", count=0)
-
-
-def test_rpg_item_sheet_past_the_grid_cell_cap():
-    items = [f"item{i}" for i in range(limits.MAX_GRID_CELLS + 1)]
-    with pytest.raises(ValidationFailed, match=r"cells has 1025 items; maximum is 1024"):
-        workflow.create_rpg_item_sheet("w/items", items=items)
-
-
-def test_tileset_project_past_the_grid_cell_cap():
-    tiles = [{"name": f"t{i}", "color": "#000000"} for i in range(limits.MAX_GRID_CELLS + 1)]
-    with pytest.raises(ValidationFailed, match=r"tiles has 1025 items; maximum is 1024"):
-        workflow.create_tileset_project("w/tiles", tiles=tiles)
-
-
 # ================= argument rejection is typed, not bare ValueError (#60) ===
 # `ValueError` is not an `AsepriteMCPError`, so `except AsepriteError` missed these.
 # One case per converted site in the five modules this workstream owns.
@@ -525,12 +373,6 @@ _REJECTIONS = [
     pytest.param(lambda: palette.sort_palette("w/x.aseprite", by="vibes"), id="palette-sort-by"),
     pytest.param(lambda: palette.generate_ramp("#fff", apply="prepend"), id="ramp-apply"),
     pytest.param(lambda: palette.generate_ramp("#fff", apply="append"), id="ramp-no-filename"),
-    pytest.param(lambda: workflow.create_tileset_project("w/t", tiles=[]), id="tiles-empty"),
-    pytest.param(lambda: workflow.create_rpg_item_sheet("w/i", items=[]), id="items-empty"),
-    pytest.param(lambda: workflow.create_icon_set("w/i", count=0), id="icon-count"),
-    pytest.param(lambda: workflow.make_8_direction_walk_template("w/x.aseprite",
-                                                                 frames_per_direction=0),
-                 id="walk-fpd"),
 ]
 
 
@@ -540,11 +382,6 @@ def test_argument_rejection_is_typed(call):
     with pytest.raises(AsepriteMCPError) as excinfo:
         call()
     assert not isinstance(excinfo.value, ValueError), "a bare ValueError escaped"
-
-
-def test_duplicate_grid_cell_names_are_typed():
-    with pytest.raises(AsepriteMCPError, match="unique"):
-        workflow.create_rpg_item_sheet("w/i", items=["sword", "sword"])
 
 
 @pytest.mark.parametrize(("kwargs", "said"), [

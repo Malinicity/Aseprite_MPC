@@ -35,7 +35,7 @@ import tempfile
 
 import pytest
 
-from aseprite_mcp import config as ase_config
+from aseprite_mcp.core import config as ase_config
 
 TESTS_DIR = pathlib.Path(__file__).resolve().parent
 
@@ -43,8 +43,8 @@ TESTS_DIR = pathlib.Path(__file__).resolve().parent
 PURE_PYTHON_TESTS = (
     "test_unit", "test_manifest", "test_validation", "test_errors", "test_models",
     "test_imports", "test_oplib", "test_output_paths", "test_limits", "test_properties",
-    "test_engine_godot", "test_slice_metadata", "test_asset_spec", "test_hardening",
-    "test_concurrency", "test_minecraft", "test_minecraft_tools", "test_strict_args",
+    "test_engine_godot", "test_slice_metadata", "test_hardening",
+    "test_concurrency", "test_strict_args",
     "test_path_sandbox", "test_error_hierarchy", "test_schema_portability",
     "test_refusals_reach_clients",
     "test_quality", "test_slice_data", "test_tool_docs", "test_loopcheck",
@@ -59,6 +59,7 @@ PURE_PYTHON_TESTS = (
 # --run-aseprite. A file that also holds editor-free tests does not belong here: mark
 # those tests `pure` instead, and the file leaves this list.
 EDITOR_ONLY_TESTS = (
+    "test_bare_tools",
     "test_advanced", "test_background_fill", "test_background_reads",
     "test_background_writes", "test_expansion", "test_export_presets",
     "test_export_slice_metadata", "test_golden", "test_grayscale",
@@ -66,7 +67,7 @@ EDITOR_ONLY_TESTS = (
     "test_overwrite",
     "test_regressions", "test_selection", "test_selection_scoping", "test_shading",
     "test_style_profiles_editor", "test_vector_art_editor", "test_scene_art_editor",
-    "test_stray_pixels", "test_tools", "test_walk_template_batch", "test_workflows",
+    "test_stray_pixels", "test_tools", "test_workflows",
 )
 
 # Entries on both lists are whole module names: `test_timing` means tests/test_timing.py
@@ -247,3 +248,22 @@ def pytest_runtest_setup(item):
     problem = item.stash.get(_UNREGISTERED, None)
     if problem:
         pytest.fail(problem, pytrace=False)
+
+
+@pytest.fixture
+def idle_sprite():
+    """Make `<name>.aseprite`: a disc on four frames under an "idle" tag."""
+    from aseprite_mcp.tools import drawing, frames, layers, sprite, tags
+
+    def make(name: str, size: int = 16) -> str:
+        filename = f"{name}.aseprite"
+        sprite.create_sprite(filename, size, size)
+        layers.rename_layer(filename, "Layer 1", "body")
+        drawing.draw_ellipse(filename, size // 2, size // 2, size // 3, size // 3, "#3878c8",
+                             filled=True)
+        for _ in range(3):
+            frames.add_frame(filename, copy_from=1)
+        tags.add_tag(filename, "idle", 1, 4)
+        return filename
+
+    return make

@@ -31,7 +31,6 @@ Qué implica para el MCP: la unidad de producción es el **pack por bioma** (til
 
 ## Brecha medida frente a lo que el MCP produce hoy
 
-- **PGF (96×96, 3–5 cabezas, realista)** no sirve para este estilo: ni el lienzo, ni la proporción chibi, ni el contorno selectivo. Su salida tiene ≈ 100 píxeles aislados y 2 rampas detectadas donde la referencia usa clusters limpios.
 - **Dibujado a mano por el modelo** con `draw_pixel_map` (prueba de 32×48, mitad espejada): sale limpio y legible pero rígido, simétrico y de caja; estimado en torno al 40 % del nivel de la ref 1. Se acerca solo con varias pasadas y asimetría deliberada.
 - **Escenas (refs 4–5):** no existe aún biblioteca de tiles, autotile de 47 variantes, ni composición con props y UI. La ref 5 es una ilustración enorme con una paleta de 48 colores y tramado: no es alcanzable con un generador aleatorio; exige tiles y props dibujados con intención y una escena montada con ellos.
 

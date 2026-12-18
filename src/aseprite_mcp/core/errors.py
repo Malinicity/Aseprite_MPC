@@ -5,9 +5,8 @@ distinguish configuration failures, a missing Aseprite, workspace/path-sandbox
 rejection, process timeouts, Lua tool failures, and CLI/export failures, then recover
 accordingly.
 
-Backwards compatibility: `AsepriteError` is an alias of the base, so existing
-`from aseprite_mcp.runner import AsepriteError` imports and `isinstance(err, AsepriteError)`
-checks keep working for every error type below.
+`AsepriteError` is an alias of the base, so `isinstance(err, AsepriteError)` holds for
+every error type below.
 """
 
 from __future__ import annotations
@@ -19,8 +18,7 @@ class AsepriteMCPError(RuntimeError):
     """Base error for all aseprite-mcp failures."""
 
 
-# Long-standing public name. Kept as an alias so existing imports / isinstance
-# checks (`from aseprite_mcp.runner import AsepriteError`) remain valid.
+# Long-standing public name, used throughout the tools and tests.
 AsepriteError = AsepriteMCPError
 
 

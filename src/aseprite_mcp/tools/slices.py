@@ -185,10 +185,9 @@ def list_slices(filename: str) -> dict:
     `data` is the string exactly as Aseprite stores it, so it round-trips through
     `set_slice` unchanged. `data_parsed` is added only when that string is valid JSON,
     which is the shape worth sending: `{"type": "hitbox", "id": "body"}` is what
-    `export_slice_metadata` reads a slice's type and id from, and what
-    `build_asset_from_spec` writes. A slice with no user-data has neither field, so "set
-    and forgot" and "never set" are now distinguishable, which they were not while this
-    tool reported the same thing for both.
+    `export_slice_metadata` reads a slice's type and id from. A slice with no user-data has
+    neither field, so "set and forgot" and "never set" are now distinguishable, which they
+    were not while this tool reported the same thing for both.
     """
     body = """
     local spr = open_sprite(ARG.src)

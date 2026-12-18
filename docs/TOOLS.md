@@ -1,6 +1,6 @@
 # Aseprite MCP Tool Reference
 
-Auto-generated from the live tool registry by `scripts/gen_tool_docs.py`. **191 tools.**
+Auto-generated from the live tool registry by `scripts/gen_tool_docs.py`. **166 tools.**
 
 Colours accept `#RRGGBB`, `#RRGGBBAA`, `r,g,b`, `r,g,b,a`, `index:N`, or a name (black, white, red, green, blue, yellow, cyan, magenta, transparent, …). Frames are 1-based; palette indices are 0-based. Relative paths resolve inside the workspace.
 
@@ -26,17 +26,15 @@ Colours accept `#RRGGBB`, `#RRGGBBAA`, `r,g,b`, `r,g,b,a`, `index:N`, or a name 
 - [Transforms](#transforms) (2)
 - [Export & import](#export--import) (12)
 - [Engine export presets](#engine-export-presets) (2)
-- [Minecraft resource packs](#minecraft-resource-packs) (4)
 - [Reference / rotoscope](#reference--rotoscope) (2)
-- [Workflows (high-level scaffolding)](#workflows-high-level-scaffolding) (9)
-- [Asset spec (declarative build)](#asset-spec-declarative-build) (4)
+- [Workflows (high-level scaffolding)](#workflows-high-level-scaffolding) (3)
 - [Batch operations](#batch-operations) (1)
-- [PGF procedural worlds, characters, NPCs, monsters & SFX](#pgf-procedural-worlds-characters-npcs-monsters--sfx) (9)
+- [Procedural sound effects](#procedural-sound-effects) (1)
 - [MasterSkill v4.0 guidance & manifest QA](#masterskill-v40-guidance--manifest-qa) (2)
 - [Vector / image to pixel art and sprites built from hand-placed parts](#vector--image-to-pixel-art-and-sprites-built-from-hand-placed-parts) (5)
 - [Terrain autotiles, scene composer and UI panels (closed palette)](#terrain-autotiles-scene-composer-and-ui-panels-closed-palette) (3)
 - [Style profiles (SNES classic, SNES premium, HD-2D) and validation](#style-profiles-snes-classic-snes-premium-hd-2d-and-validation) (2)
-- [Aseprite official API, CLI batch & native commands](#aseprite-official-api-cli-batch--native-commands) (4)
+- [Aseprite official API manual](#aseprite-official-api-manual) (1)
 - [GUI companion mode](#gui-companion-mode) (2)
 - [Health & self-test](#health--self-test) (1)
 
@@ -1546,7 +1544,7 @@ Returns the usual write counters plus `map_width`, `map_height`,
 sprite up to about 128x128 (16,384 characters); one call draws at most 65,536 pixels,
 and a bigger map is refused with a suggestion to split it into bands. For larger work:
 author it small and enlarge it with `scale_sprite` (`method="nearest"` keeps the
-pixels square); build repeating ground from tiles (`create_tileset_project`,
+pixels square); build repeating ground from tiles (`create_tilemap_layer`,
 `paint_tile_pixels`, `set_tiles`); and for a symmetric subject draw one half and copy
 it across with `mirror_layer`, or place mirrored pixels with `draw_symmetric_pixels`.
 
@@ -3742,10 +3740,9 @@ User-data comes back two ways, because it is one string that is sometimes a docu
 `data` is the string exactly as Aseprite stores it, so it round-trips through
 `set_slice` unchanged. `data_parsed` is added only when that string is valid JSON,
 which is the shape worth sending: `{"type": "hitbox", "id": "body"}` is what
-`export_slice_metadata` reads a slice's type and id from, and what
-`build_asset_from_spec` writes. A slice with no user-data has neither field, so "set
-and forgot" and "never set" are now distinguishable, which they were not while this
-tool reported the same thing for both.
+`export_slice_metadata` reads a slice's type and id from. A slice with no user-data has
+neither field, so "set and forgot" and "never set" are now distinguishable, which they
+were not while this tool reported the same thing for both.
 
 | Parameter | Type | Required | Default |
 | --- | --- | --- | --- |
@@ -4177,132 +4174,6 @@ Returns a ``workflow_manifest.v1`` manifest (kind ``engine_metadata``).
 | `overwrite` | boolean | no | False |
 
 
-## Minecraft resource packs
-
-### `export_minecraft_texture`
-
-Export a sprite into a resource pack at its correct texture path.
-
-A single-frame sprite exports as a plain PNG. A multi-frame sprite exports as a
-**vertical strip** (frame 1 on top, no padding) and gets a ``.png.mcmeta`` sidecar -
-that pairing is what the game reads as an animation, and either half alone is broken.
-
-Args:
-    pack_root: The resource-pack directory (its ``assets/`` tree is written under this).
-    namespace: Your mod/pack id. Defaults to "minecraft", which overrides vanilla.
-    category: Texture subdirectory - block, item, entity, gui, particle, ...
-    texture_name: In-pack texture name, ``/`` allowed for subdirectories. Defaults to
-        the sprite's filename stem.
-    frametime: Ticks per frame for the animation sidecar (1 tick = 50 ms).
-    interpolate: Blend between animation frames.
-    frame_order: Optional playback order (see ``write_texture_mcmeta``).
-    overwrite: Replace existing files (default False = no-clobber).
-
-Returns a ``workflow_manifest.v1`` manifest (kind ``minecraft_texture``).
-
-| Parameter | Type | Required | Default |
-| --- | --- | --- | --- |
-| `filename` | string | yes |  |
-| `pack_root` | string | yes |  |
-| `namespace` | string | no | minecraft |
-| `category` | string | no | block |
-| `texture_name` | string | no | _none_ |
-| `frametime` | integer | no | 1 |
-| `interpolate` | boolean | no | False |
-| `frame_order` | array<any> | no | _none_ |
-| `overwrite` | boolean | no | False |
-
-
-### `validate_minecraft_texture`
-
-Check a sprite against Minecraft's texture rules before it ships.
-
-Always checks that frames are square and power-of-two. Optionally checks the declared
-size, frame count and palette budget; if `tiling` is set, measures the wrap-around
-seams of every frame; if `pack_root` is given, confirms an animated texture has its
-``.png.mcmeta`` sidecar.
-
-**The seam check** does not require the first and last columns to match - that is only
-true of a texture with no variation, and would reject most real block art. It compares
-the wrap transition against the texture's own interior column-to-column transitions and
-reports the ratio, so a borderline verdict can be judged rather than taken on faith.
-`warn_ratio` / `error_ratio` set where "suspect" and "seam" begin.
-
-Returns a ``workflow_manifest.v1`` manifest (kind ``validation``) whose `validation`
-block is ``{passed, checks, errors, warnings}``, plus per-frame seam measurements
-under `tiling` when the seam check ran.
-
-| Parameter | Type | Required | Default |
-| --- | --- | --- | --- |
-| `filename` | string | yes |  |
-| `category` | string | no | _none_ |
-| `texture_size` | integer | no | _none_ |
-| `tiling` | boolean | no | False |
-| `expected_frames` | integer | no | _none_ |
-| `max_palette_size` | integer | no | _none_ |
-| `pack_root` | string | no | _none_ |
-| `namespace` | string | no | minecraft |
-| `texture_name` | string | no | _none_ |
-| `warn_ratio` | number | no | 2.0 |
-| `error_ratio` | number | no | 4.0 |
-
-
-### `write_pack_mcmeta`
-
-Write ``<pack_root>/pack.mcmeta`` - the file that makes a directory a resource pack.
-
-Args:
-    pack_root: Directory to become the pack root (created if needed).
-    mc_version: A known Minecraft version (e.g. "1.21.1") to look the format up from.
-        Defaults to 1.21.1.
-    pack_format: The format number, overriding `mc_version`. Required for versions
-        outside the known table - an unverified guess produces a pack the game
-        rejects as incompatible, so it is refused rather than guessed.
-    supported_min, supported_max: Optional inclusive `supported_formats` range,
-        letting one pack load across several game versions.
-
-Returns a ``workflow_manifest.v1`` manifest (kind ``minecraft_pack``).
-
-| Parameter | Type | Required | Default |
-| --- | --- | --- | --- |
-| `pack_root` | string | yes |  |
-| `mc_version` | string | no | _none_ |
-| `pack_format` | integer | no | _none_ |
-| `description` | string | no | Generated by aseprite-mcp |
-| `supported_min` | integer | no | _none_ |
-| `supported_max` | integer | no | _none_ |
-| `overwrite` | boolean | no | False |
-
-
-### `write_texture_mcmeta`
-
-Write the ``<texture>.png.mcmeta`` sidecar for an animated texture.
-
-``export_minecraft_texture`` writes this automatically for a multi-frame sprite; use
-this to add or repair one beside a PNG that already exists.
-
-Args:
-    texture_path: Path to the ``.png`` (the sidecar goes beside it, same name + .mcmeta).
-    frametime: Ticks each frame is shown for (1 tick = 50 ms).
-    interpolate: Blend between frames - smooth for gradients, blurry for pixel art.
-    frame_order: Optional playback order: frame indices (0-based) or
-        ``{"index": i, "time": t}`` objects to hold individual frames longer.
-    frame_width, frame_height: Only for non-square frames, which the game otherwise
-        infers from the strip's width.
-
-Returns a ``workflow_manifest.v1`` manifest (kind ``minecraft_texture``).
-
-| Parameter | Type | Required | Default |
-| --- | --- | --- | --- |
-| `texture_path` | string | yes |  |
-| `frametime` | integer | no | 1 |
-| `interpolate` | boolean | no | False |
-| `frame_order` | array<any> | no | _none_ |
-| `frame_width` | integer | no | _none_ |
-| `frame_height` | integer | no | _none_ |
-| `overwrite` | boolean | no | False |
-
-
 ## Reference / rotoscope
 
 ### `add_reference_layer`
@@ -4353,76 +4224,6 @@ ignore_layer="<layer_name>".
 
 ## Workflows (high-level scaffolding)
 
-### `create_character_sprite`
-
-Scaffold a character sprite project: a transparent canvas with a tidy layer
-stack (body + details), an auto-generated shading palette ramp from `base_color`,
-and (optionally) an outlined placeholder body to draw over.
-
-Returns a ``workflow_manifest.v1`` manifest (sprite summary, created files,
-palette, and suggested next actions), plus `pixels_written` for the placeholder it
-drew. With `with_placeholder=False` nothing is drawn and the field is absent.
-
-| Parameter | Type | Required | Default |
-| --- | --- | --- | --- |
-| `name` | string | yes |  |
-| `width` | integer | no | 32 |
-| `height` | integer | no | 32 |
-| `base_color` | string | no | #3878c8 |
-| `with_placeholder` | boolean | no | True |
-
-
-### `create_icon_set`
-
-Scaffold an icon set: a grid sheet with `count` icon cells, each a placeholder
-inside a named slice (`icon_0`, `icon_1`, …) for easy atlas export.
-
-Returns a ``workflow_manifest.v1`` manifest (kind "icon_set"); the per-icon regions
-appear as slices under `sprite.slices`.
-
-| Parameter | Type | Required | Default |
-| --- | --- | --- | --- |
-| `name` | string | yes |  |
-| `icon_size` | integer | no | 16 |
-| `count` | integer | no | 4 |
-| `columns` | integer | no | _none_ |
-
-
-### `create_rpg_item_sheet`
-
-Scaffold an RPG item sheet: a grid sheet with one named slice per item
-(default sword/shield/potion/coin/key/gem), each with a placeholder.
-
-Returns a ``workflow_manifest.v1`` manifest (kind "rpg_item_sheet"); item regions
-appear as slices (named after each item) under `sprite.slices`.
-
-| Parameter | Type | Required | Default |
-| --- | --- | --- | --- |
-| `name` | string | yes |  |
-| `item_size` | integer | no | 16 |
-| `items` | array<string> | no | _none_ |
-| `columns` | integer | no | _none_ |
-
-
-### `create_tileset_project`
-
-Scaffold a tilemap project: a canvas sized columns×rows tiles, a tilemap layer,
-and a starter tileset (grass/dirt/water/stone by default, or your own
-[{"name","color"}] list). The grid is filled with the first tile to start.
-
-Returns a ``workflow_manifest.v1`` manifest with a tilemap block mapping tile
-names to their tileset indices.
-
-| Parameter | Type | Required | Default |
-| --- | --- | --- | --- |
-| `name` | string | yes |  |
-| `tile_size` | integer | no | 16 |
-| `columns` | integer | no | 4 |
-| `rows` | integer | no | 4 |
-| `tiles` | array<object> | no | _none_ |
-| `overwrite` | boolean | no | False |
-
-
 ### `export_game_asset_bundle`
 
 Export a sprite into a game-ready bundle directory: a flattened PNG, an animated
@@ -4471,51 +4272,6 @@ disk as manifest.json inside the bundle).
 | `ramp` | array<string> | no | _none_ |
 | `allow_defects` | boolean | no | False |
 | `subject` | string | no | character |
-
-
-### `make_4_frame_idle_animation`
-
-Turn a single-frame sprite into a 4-frame idle "bob" loop.
-
-Duplicates frame 1 to 4 frames, nudges `layer` down by `bob_pixels` on frames 2
-and 4 for a subtle bob, sets uniform durations, and adds a looping tag.
-
-Returns a ``workflow_manifest.v1`` manifest (sprite summary + animation block).
-
-| Parameter | Type | Required | Default |
-| --- | --- | --- | --- |
-| `filename` | string | yes |  |
-| `layer` | string | no | body |
-| `frame_duration_ms` | integer | no | 150 |
-| `bob_pixels` | integer | no | 1 |
-| `tag_name` | string | no | idle |
-
-
-### `make_8_direction_walk_template`
-
-Scaffold an 8-direction walk-cycle template on an existing sprite: enough frames
-for `frames_per_direction` per direction, with one animation tag per direction
-(N, NE, E, SE, S, SW, W, NW by default).
-
-Args:
-    frames_per_direction: 8 is the convention for a walk, and it is what this
-        defaults to: contact, down, pass, up for each leg. 6 is the budget option and
-        4 only reads as a walk mirrored on a side view, which an 8-direction sheet by
-        definition is not. The default was 4 until this was fixed (#91), so a sprite
-        scaffolded before then has half the frames a walk needs.
-    frame_duration_ms: Set on every frame. Shape the timing afterwards with
-        `apply_timing_curve`: a walk holds its contacts.
-    directions: Override the eight compass tags.
-
-Frames are placeholders to draw over. Returns a ``workflow_manifest.v1`` manifest
-(kind "walk_template") with an animation block listing the directions/tags.
-
-| Parameter | Type | Required | Default |
-| --- | --- | --- | --- |
-| `filename` | string | yes |  |
-| `frames_per_direction` | integer | no | 8 |
-| `frame_duration_ms` | integer | no | 120 |
-| `directions` | array<string> | no | _none_ |
 
 
 ### `scaffold_cycle`
@@ -4631,97 +4387,6 @@ All criteria are optional; only the ones you pass are enforced. Returns a
 | `spritesheet_data` | string | no | _none_ |
 
 
-## Asset spec (declarative build)
-
-### `build_asset_from_spec`
-
-Build the asset described by an ``aseprite_mcp.asset_spec.v1`` document.
-
-Executes the (validated) plan by dispatching each step to an existing tool: scaffolds
-the sprite for its `kind`, applies palette / extra layers / animation frames+tags /
-slices, and runs the requested exports. **Structure only - no pixels are drawn;** the
-returned manifest's `suggested_next_actions` hand the actual art back to you.
-
-Args:
-    overwrite: Passed to the export steps (replace existing export files). The sprite
-        itself is created no-clobber, so building over an existing ``<name>.aseprite``
-        raises - build to a new name or remove the old file.
-
-Returns a ``workflow_manifest.v1`` (kind ``asset_spec``) with the created files, the
-executed `plan`, and next actions. Raises ``ValidationFailed`` if the spec is invalid.
-
-| Parameter | Type | Required | Default |
-| --- | --- | --- | --- |
-| `spec` | object | yes |  |
-| `overwrite` | boolean | no | False |
-
-
-### `plan_asset_spec`
-
-Return the ordered build steps for an asset spec **without launching Aseprite**.
-
-The pure dry-run: each step is ``{tool, args, purpose}`` naming the existing tool that
-`build_asset_from_spec` would call. Returns a ``workflow_manifest.v1`` (kind
-``asset_spec``) with the steps under `plan` and `dry_run=true`. If the spec is invalid,
-returns the validation report instead. In that report, `validation.passed` is the
-verdict; `ok` just means the check ran.
-
-| Parameter | Type | Required | Default |
-| --- | --- | --- | --- |
-| `spec` | object | yes |  |
-
-
-### `validate_asset_against_spec`
-
-Does a built sprite actually match the spec it was built from.
-
-The loop closer. `validate_asset_spec` asks whether a document is well formed and
-`plan_asset_spec` asks what it would do; this asks the question that bites, which is
-whether the artifact and the declaration agree.
-
-That gap is where this project's worst bugs have lived. A figure shipped with no
-keyline at all because the outline was drawn onto an empty layer, and every count in
-the result reported success. Three ramps clipped to pure black and beat their own
-outline while passing every check that existed. Nothing was comparing what was asked
-for against what arrived.
-
-**Structure only, like `build_asset_from_spec`:** canvas size, layer names, frame
-count, tag names, slice names and palette capacity. The spec layer declares no pixels,
-so this verifies no pixels; `assess_sprite` is where the drawing itself is judged.
-
-Args:
-    filename: The sprite to check. Defaults to the spec's own ``<name>.aseprite``,
-        which is what `build_asset_from_spec` would have written.
-
-Returns `ok`, the list of fields `checked`, and a `mismatches` list naming the
-declared value, the observed one and what the difference means. `verifiable` is false
-when the spec declares nothing this can check, so an empty result is never mistaken
-for a passing one.
-
-| Parameter | Type | Required | Default |
-| --- | --- | --- | --- |
-| `spec` | object | yes |  |
-| `filename` | string | no | _none_ |
-
-
-### `validate_asset_spec`
-
-Validate an ``aseprite_mcp.asset_spec.v1`` document (does the *spec* make sense?).
-
-Checks the schema, kind, canvas, per-kind fields, palette, layers, animations
-(`frame_count`, not `frames`), slices, export formats, and that the work the plan
-would produce fits one build. `name` may already carry a `.aseprite`/`.ase`
-extension: it is normalised, not doubled, so `hero` and `hero.aseprite` name the same
-file. Returns a ``workflow_manifest.v1`` (kind ``asset_spec``) with a `validation` block
-`{passed, checks, errors, warnings}`. `validation.passed` is the verdict;
-`ok` just means the check ran. To check a finished sprite against the spec, use
-`validate_asset_against_spec`.
-
-| Parameter | Type | Required | Default |
-| --- | --- | --- | --- |
-| `spec` | object | yes |  |
-
-
 ## Batch operations
 
 ### `apply_operations`
@@ -4783,177 +4448,14 @@ Operations and their arguments ('?' marks an optional argument):
 | `dry_run` | boolean | no | False |
 
 
-## PGF procedural worlds, characters, NPCs, monsters & SFX
-
-### `pgf_generate_asset`
-
-Generate a semantic 96x96 PGF asset base (PNG + optional layered .aseprite).
-
-Families: character, creature, prop, flora, architecture, terrain, environment, effect.
-
-| Parameter | Type | Required | Default |
-| --- | --- | --- | --- |
-| `output_prefix` | string | yes |  |
-| `family` | string | no | character |
-| `seed` | integer | no | 0 |
-| `view` | string | no | right |
-| `role` | string | no | scout |
-| `hair_style` | string | no | swept |
-| `expression` | string | no | neutral |
-| `skin` | string | no | #d39770 |
-| `hair` | string | no | #65403f |
-| `cloth` | string | no | #3e7775 |
-| `trousers` | string | no | #494558 |
-| `leather` | string | no | #86573d |
-| `accent` | string | no | #d4a265 |
-| `materialize_aseprite` | boolean | no | True |
-| `overwrite` | boolean | no | False |
-
-
-### `pgf_generate_biome_pack`
-
-Generate a complete biome pack (world, environment, NPC, monster, manifest + MasterSkill QA).
-
-The manifest names `world.aseprite` as its native source, so it is only written and
-validated when materialize_aseprite is true; otherwise `manifest_path` is null.
-
-| Parameter | Type | Required | Default |
-| --- | --- | --- | --- |
-| `output_dir` | string | yes |  |
-| `biome` | string | no | meadow |
-| `seed` | integer | no | 73 |
-| `width_tiles` | integer | no | 12 |
-| `height_tiles` | integer | no | 12 |
-| `npc_archetype` | string | no | villager |
-| `monster_archetype` | string | no | slime |
-| `materialize_aseprite` | boolean | no | True |
-| `overwrite` | boolean | no | False |
-
-
-### `pgf_generate_character_views`
-
-Generate all 4 directional views (right, left, front, back) for a character/NPC.
-
-| Parameter | Type | Required | Default |
-| --- | --- | --- | --- |
-| `output_prefix` | string | yes |  |
-| `seed` | integer | no | 0 |
-| `role` | string | no | scout |
-| `hair_style` | string | no | swept |
-| `expression` | string | no | neutral |
-| `skin` | string | no | #d39770 |
-| `hair` | string | no | #65403f |
-| `cloth` | string | no | #3e7775 |
-| `trousers` | string | no | #494558 |
-| `leather` | string | no | #86573d |
-| `accent` | string | no | #d4a265 |
-| `materialize_aseprite` | boolean | no | True |
-| `overwrite` | boolean | no | False |
-
-
-### `pgf_generate_clip`
-
-Generate an animated PGF motion clip (idle, walk, pulse) with tags and layered .aseprite.
-
-The look parameters (`role`, `hair_style`, `expression` and the six colours) are the same
-as `pgf_generate_character_views` and **default to the same values**: pass the ones you
-gave the views, or the clip comes out in the default scout palette and does not match
-them. A walk is 8 distinct poses (contact, down, passing, up on each leg) and an idle
-is 8 poses with a blink; `ticks_per_frame` sets the pace (6 ticks is 100 ms).
-
-| Parameter | Type | Required | Default |
-| --- | --- | --- | --- |
-| `output_prefix` | string | yes |  |
-| `family` | string | no | character |
-| `motion` | string | no | walk |
-| `seed` | integer | no | 0 |
-| `view` | string | no | right |
-| `role` | string | no | scout |
-| `ticks_per_frame` | integer | no | 6 |
-| `hair_style` | string | no | swept |
-| `expression` | string | no | neutral |
-| `skin` | string | no | #d39770 |
-| `hair` | string | no | #65403f |
-| `cloth` | string | no | #3e7775 |
-| `trousers` | string | no | #494558 |
-| `leather` | string | no | #86573d |
-| `accent` | string | no | #d4a265 |
-| `materialize_aseprite` | boolean | no | True |
-| `overwrite` | boolean | no | False |
-
-
-### `pgf_generate_monster`
-
-Generate a semantic monster sprite or 8-frame clip (beast, slime, golem, wraith).
-
-| Parameter | Type | Required | Default |
-| --- | --- | --- | --- |
-| `output_prefix` | string | yes |  |
-| `archetype` | string | no | slime |
-| `seed` | integer | no | 0 |
-| `view` | string | no | right |
-| `motion` | string | no | _none_ |
-| `ticks_per_frame` | integer | no | 6 |
-| `materialize_aseprite` | boolean | no | True |
-| `overwrite` | boolean | no | False |
-
-
-### `pgf_generate_npc`
-
-Generate a role-styled NPC base (villager, guard, mage, merchant) with semantic layers.
-
-| Parameter | Type | Required | Default |
-| --- | --- | --- | --- |
-| `output_prefix` | string | yes |  |
-| `archetype` | string | no | villager |
-| `seed` | integer | no | 0 |
-| `view` | string | no | right |
-| `expression` | string | no | neutral |
-| `materialize_aseprite` | boolean | no | True |
-| `overwrite` | boolean | no | False |
-
-
-### `pgf_generate_world`
-
-Generate a deterministic PGF world with seamless 16x16 autotiling, collision mask, and route.
-
-Pass all four route_* coordinates (in tiles) to compute a route, or none of them. An
-empty `route_cells` with all four given means no walkable path exists.
-
-| Parameter | Type | Required | Default |
-| --- | --- | --- | --- |
-| `output_dir` | string | yes |  |
-| `width_tiles` | integer | no | 12 |
-| `height_tiles` | integer | no | 12 |
-| `seed` | integer | no | 73 |
-| `route_start_x` | integer | no | _none_ |
-| `route_start_y` | integer | no | _none_ |
-| `route_goal_x` | integer | no | _none_ |
-| `route_goal_y` | integer | no | _none_ |
-| `materialize_aseprite` | boolean | no | True |
-| `overwrite` | boolean | no | False |
-
-
-### `pgf_illuminate_asset`
-
-Apply PGF discrete palette-index illumination to an asset without alpha blur.
-
-| Parameter | Type | Required | Default |
-| --- | --- | --- | --- |
-| `output_prefix` | string | yes |  |
-| `family` | string | no | prop |
-| `seed` | integer | no | 73 |
-| `light_x` | integer | no | 48 |
-| `light_y` | integer | no | 40 |
-| `radius` | integer | no | 36 |
-| `strength` | integer | no | 2 |
-| `materialize_aseprite` | boolean | no | True |
-| `overwrite` | boolean | no | False |
-
+## Procedural sound effects
 
 ### `pgf_synthesize_sfx`
 
 Synthesize a deterministic procedural 16-bit PCM WAV sound effect (step, spark, chime).
+
+The same kind, seed, duration and rate always give the same samples. `duration_ms` is
+20 to 4000, `rate` is 22050 or 44100.
 
 | Parameter | Type | Required | Default |
 | --- | --- | --- | --- |
@@ -5508,35 +5010,7 @@ Returns a ``workflow_manifest.v1`` (kind "validation") whose `validation` block 
 | `frame` | integer | no | 1 |
 
 
-## Aseprite official API, CLI batch & native commands
-
-### `aseprite_cli_batch`
-
-Run Aseprite's batch exporter (--split-layers, --split-tags, --scale, --trim, --sheet).
-
-output_pattern takes one of two shapes. With placeholders ("layers/{layer}.png",
-"anim/{tag}_{frame}.png") it writes one file per layer, tag or frame: the server expands
-the names itself, by the same rules as export_layers, export_tags and export_frames, and
-returns them in "files". `split_layers` needs `{layer}` and `split_tags` needs `{tag}`.
-A plain filename ("out.png", "walk.gif") goes to Aseprite's CLI, and only this shape
-takes `trim`, `sheet` and `data`.
-
-Existing files are not replaced unless overwrite=True.
-
-| Parameter | Type | Required | Default |
-| --- | --- | --- | --- |
-| `filename` | string | yes |  |
-| `output_pattern` | string | yes |  |
-| `split_layers` | boolean | no | False |
-| `split_tags` | boolean | no | False |
-| `scale` | integer | no | 1 |
-| `trim` | boolean | no | False |
-| `sheet` | string | no | _none_ |
-| `data` | string | no | _none_ |
-| `sheet_type` | string | no | packed |
-| `list_slices` | boolean | no | False |
-| `overwrite` | boolean | no | False |
-
+## Aseprite official API manual
 
 ### `aseprite_manual_lookup`
 
@@ -5549,48 +5023,6 @@ topic such as 'sprite', 'layer', 'cel', 'tag', 'slice', 'tileset', 'palette',
 | Parameter | Type | Required | Default |
 | --- | --- | --- | --- |
 | `topic` | string | no | index |
-
-
-### `aseprite_run_command`
-
-Execute an allowlisted `app.command.<Command>` on a sprite in the workspace, then save it.
-
-Allowed (document edits only): AutocropSprite, BrightnessContrast, CanvasSize, CelOpacity,
-ChangePixelFormat, ColorCurve, ColorQuantization, ConvolutionMatrix, CropSprite, Despeckle,
-DuplicateLayer, FlattenLayers, Flip, HueSaturation, InvertColor, LayerOpacity,
-MergeDownLayer, NewFrame, NewLayer, Outline, RemoveFrame, RemoveLayer, ReplaceColor,
-ReverseFrames, SpriteSize.
-
-Every other command is refused, including scripts, open/save/export and anything that
-takes a file path: those would act outside the workspace sandbox. `ui = false` is forced.
-
-| Parameter | Type | Required | Default |
-| --- | --- | --- | --- |
-| `filename` | string | yes |  |
-| `command` | string | yes |  |
-| `params` | object | no | _none_ |
-| `layer` | string | no | _none_ |
-| `frame` | integer | no | _none_ |
-
-
-### `aseprite_use_tool`
-
-Paint using Aseprite's native `app.useTool` (pencil, paint_bucket, contour, etc.).
-
-`points` is a list of [x, y]. `layer` defaults to the top layer. Blocks the `gradient`
-tool and `shading` ink, which crash headless Aseprite (`-b`).
-
-| Parameter | Type | Required | Default |
-| --- | --- | --- | --- |
-| `filename` | string | yes |  |
-| `tool` | string | yes |  |
-| `points` | array<array> | yes |  |
-| `color` | string | no | white |
-| `brush_size` | integer | no | 1 |
-| `brush_type` | string | no | circle |
-| `ink` | string | no | default |
-| `layer` | string | no | _none_ |
-| `frame` | integer | no | 1 |
 
 
 ## GUI companion mode

@@ -22,7 +22,7 @@ REQUIRED = {
     "references/portfolio-consistency.md", "references/engine-routing.md",
     "references/unity-6-export.md", "references/unity-pixel-lighting.md",
     "references/unity-tilemap-animation.md", "references/cross-engine-parity.md",
-    "references/unity-research-audit.md", "references/style-profiles.md", "references/pgf-workflow.md", "references/visual-targets.md", "references/vector-pixel-art.md", "references/characters.md", "references/scene-tiles-ui.md",
+    "references/unity-research-audit.md", "references/style-profiles.md", "references/visual-targets.md", "references/vector-pixel-art.md", "references/characters.md", "references/scene-tiles-ui.md",
     "scripts/validate_assets.py", "scripts/verify_skill.py", "scripts/audit_malloy_checkout.py",
     "scripts/audit_unity_project.py", "scripts/requirements.txt",
     "templates/art-brief.json", "templates/asset-manifest.json", "templates/review-report.json",
@@ -43,7 +43,7 @@ REQUIRED = {
     "clients/mcp-examples/opencode.mcp.json", "clients/mcp-examples/hermes.mcp.yaml"
 }
 REQUIRED_TOOLS = {
-    "health_check", "create_sprite", "create_character_sprite", "draw_pixels",
+    "health_check", "create_sprite", "make_rpg_character", "draw_pixels",
     "draw_pixel_map", "create_tilemap_layer", "export_godot_spriteframes",
     "export_slice_metadata", "assess_sprite", "validate_loop",
     "render_preview", "get_sprite_info", "apply_operations",
@@ -102,14 +102,14 @@ def check() -> list[str]:
         not all(k in template.get("engines", {}) for k in ("godot4", "unity6"))):
         problems.append("Multi-engine manifest v2 example invalid")
     tools_doc = (BASE / "references/malloy-integration.md").read_text(encoding="utf8")
-    parts = tools_doc.split("## 165 herramientas, inventario corroborado con docs/TOOLS.md", 1)
+    parts = tools_doc.split("## 166 herramientas, inventario corroborado con docs/TOOLS.md", 1)
     if len(parts) != 2:
         problems.append("Malloy tool inventory missing")
     else:
         category = parts[1].split("**Nota:**", 1)[0]
         tools = re.findall(r"`([a-z][a-z0-9_]*)`", category)
-        if len(tools) != 165 or len(set(tools)) != 165:
-            problems.append(f"Malloy inventory expected 165 distinct tools; got {len(tools)} / {len(set(tools))}")
+        if len(tools) != 166 or len(set(tools)) != 166:
+            problems.append(f"Malloy inventory expected 166 distinct tools; got {len(tools)} / {len(set(tools))}")
         missing = REQUIRED_TOOLS - set(tools)
         if missing:
             problems.append(f"Malloy key tools not inventoried: {sorted(missing)}")
@@ -152,4 +152,4 @@ if __name__ == "__main__":
         print("FAIL:", problem)
     if problems:
         sys.exit(2)
-    print(f"PASS: frontmatter, {len(REQUIRED)} required artifacts, links, JSON, 165 tools, engine isolation, duplication checks")
+    print(f"PASS: frontmatter, {len(REQUIRED)} required artifacts, links, JSON, 166 tools, engine isolation, duplication checks")

@@ -260,8 +260,6 @@ WRITE_MARKERS = (
 RUNNER_MODULES = frozenset({
     "aseprite_mcp.core.runner",
     "aseprite_mcp.core.luagen",
-    "aseprite_mcp.runner",
-    "aseprite_mcp.luagen",
 })
 
 # Tools the scan flags that are nonetheless read-only with respect to the caller. Each
@@ -345,10 +343,10 @@ def test_the_write_scan_finds_the_obvious_writers():
     # would report no writers and every readOnlyHint assertion below would pass.
     writers = derived_writers()
     for name in ("draw_line", "export_png", "remove_layer", "apply_operations",
-                 "create_character_sprite", "build_asset_from_spec", "set_tile"):
+                 "export_spritesheet", "set_tile"):
         assert name in writers, f"{name} writes to disk but the scan missed it"
     for name in ("get_sprite_info", "get_pixels", "list_sprites", "get_palette",
-                 "gui_available", "validate_asset_spec"):
+                 "gui_available", "assess_sprite"):
         assert name not in writers, f"{name} was flagged as a writer: {writers.get(name)}"
 
 

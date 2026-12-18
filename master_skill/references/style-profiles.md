@@ -35,7 +35,3 @@ Cada afirmación de un perfil lleva una etiqueta, para no pasar por histórico l
 3. Dibujar siguiendo el `workflow` del perfil.
 4. `validate_sprite_against_style(archivo, perfil, subject)` tras cada pasada. Un `error` es un límite duro del perfil; un `warning` es una convención a revisar.
 5. Mirar el resultado a 1x antes de declarar nada.
-
-## Límites del generador PGF respecto a estos perfiles
-
-PGF trabaja en 96×96 con proporciones de 3–5 cabezas (`Design.heads`), así que **sirve a `hd2d` y como base a `snes_premium`, no a `snes_classic`**: un chibi de 16×24 con cabeza enorme se dibuja a mano con `draw_pixel_map`. Ver `references/pgf-workflow.md`.

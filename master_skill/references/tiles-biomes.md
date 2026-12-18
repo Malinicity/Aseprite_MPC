@@ -33,7 +33,7 @@ For 16×16 or 32×32 design: ground core repeats (2–6 variations), border and 
 
 ## 4. Malloy production
 
-`create_tileset_project` builds tilemap structure and starter swatches, not a completed forest. Use `create_tilemap_layer`, `add_tile`, `paint_tile_pixels`, `fill_tile`, `set_tile`, `set_tiles`, `fill_tilemap`, `get_tilemap`; for large standalone props use normal RGBA sprite layers and exports. Use `assess_sprite(check_tiling=True)` on ground tile candidates, and actual 3×3/5×5 scene previews. `get_tilemap` verifies grid and tile indices only, not visual ecology.
+`autotile_blob47` and `create_tilemap_layer` build tile structure, not a completed forest. Use `create_tilemap_layer`, `add_tile`, `paint_tile_pixels`, `fill_tile`, `set_tile`, `set_tiles`, `fill_tilemap`, `get_tilemap`; for large standalone props use normal RGBA sprite layers and exports. Use `assess_sprite(check_tiling=True)` on ground tile candidates, and actual 3×3/5×5 scene previews. `get_tilemap` verifies grid and tile indices only, not visual ecology.
 
 ## 5. Variation, transition and level review
 

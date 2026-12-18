@@ -13,7 +13,7 @@ import re
 import subprocess
 from pathlib import Path
 
-EXPECTED_DOC_COUNT = 165
+EXPECTED_DOC_COUNT = 166
 AUDITED_SHA = "ebf1f2bc16d8a59211e03a7ed44b545699697270"
 
 

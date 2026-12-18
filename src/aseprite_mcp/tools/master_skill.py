@@ -118,19 +118,17 @@ def resource_skill_template(name: str) -> str:
 
 @mcp.prompt()
 def p0_p8_production_workflow(asset_goal: str, target_engine: str = "godot") -> str:
-    """Execute the MasterSkill P0-P8 pipeline combined with PGF semantic bases and Aseprite."""
+    """Execute the MasterSkill P0-P8 pipeline in Aseprite."""
     return (
         f"Produce original pixel art for: {asset_goal} (target engine: {target_engine}).\n"
         "1. Read `master_skill_get_guidance('SKILL.md')` and `references/production-workflow.md`.\n"
         "2. Pick the look first: `get_style_profile()` lists `snes_classic`, `snes_premium` and "
         "`hd2d`; read the one you want in full and keep to its canvas, colour and frame budgets "
         "(`references/style-profiles.md`).\n"
-        "3. Build a deterministic semantic base with `pgf_generate_character_views`, then "
-        "`pgf_generate_clip` per view and motion **with the same design and seed** (the clip takes "
-        "the same colour and style parameters as the views), or `pgf_generate_asset`, "
-        "`pgf_generate_npc`, `pgf_generate_monster`, `pgf_generate_world`. PGF is 96x96 and "
-        "realistic in proportion: a 16x24 chibi is drawn by hand with `draw_pixel_map` "
-        "(`references/pgf-workflow.md`).\n"
+        "3. Block in the sprite at its final size: for an RPG humanoid start with "
+        "`make_rpg_character` (`include_parts=True` to edit it), for monsters and anything else "
+        "`compose_sprite_parts(keyline=True)`; scaffold motion with `scaffold_cycle` and place "
+        "pixels with `draw_pixel_map` (`references/characters.md`).\n"
         "4. Refine silhouette, material clusters, shading (`shade_region_by_light`, `dither_band`, "
         "`outline_smart`), and animations in Aseprite.\n"
         "5. Inspect at 1x via `render_preview(views=['color', 'value', 'silhouette'])` and, for "
@@ -143,11 +141,13 @@ def p0_p8_production_workflow(asset_goal: str, target_engine: str = "godot") -> 
 
 @mcp.prompt()
 def world_and_biome_workflow(biome: str = "meadow", seed: int = 73) -> str:
-    """Generate a cohesive world, 16x16 autotiled terrain, NPC, and monster biome pack."""
+    """Build a cohesive biome: autotiled terrain, props, villagers and monsters."""
     return (
         f"Build a cohesive {biome} biome pack (seed={seed}).\n"
-        "1. Call `pgf_generate_biome_pack` to compile terrain, environment, NPC, monster, and manifest.\n"
-        "2. Materialize key assets into `.aseprite` for manual/agent refinement and 1x visual QA.\n"
+        "1. Make the terrain with `autotile_blob47` and lay it out with `compose_scene`; draw "
+        "props and monsters with `compose_sprite_parts` and villagers with `make_rpg_character`, "
+        "all from one set of ramps and one light direction.\n"
+        "2. Check each sprite at 1x with `render_preview` and `assess_sprite` before placing it.\n"
         "3. Read `references/tiles-biomes.md` and `references/portfolio-consistency.md` to verify "
         "value contrast and tile repetition."
     )

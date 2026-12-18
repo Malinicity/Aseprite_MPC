@@ -10,24 +10,24 @@ _REQUIRED_KEYS = {"ok", "schema_version", "kind", "created_files", "suggested_ne
 
 
 def test_manifest_has_required_keys():
-    m = M.workflow_manifest("character_sprite")
+    m = M.workflow_manifest("game_asset_bundle")
     assert set(m) >= _REQUIRED_KEYS
     assert m["ok"] is True
     assert m["schema_version"] == "workflow_manifest.v1"
-    assert m["kind"] == "character_sprite"
+    assert m["kind"] == "game_asset_bundle"
     assert m["created_files"] == [] and m["warnings"] == []
     assert m["suggested_next_actions"] == []
 
 
 def test_optional_sections_omitted_when_empty():
-    m = M.workflow_manifest("idle_animation")
+    m = M.workflow_manifest("animation_cycle")
     for optional in ("sprite", "exports", "palette", "animation", "tilemap"):
         assert optional not in m  # omitted, not present-as-null
 
 
 def test_optional_sections_included_when_present():
     m = M.workflow_manifest(
-        "tileset_project",
+        "engine_preset",
         tilemap={"layer": "tiles", "tile_width": 16, "tile_height": 16, "tiles": []},
         palette={"colors": ["#000000"], "count": 1},
     )
@@ -99,7 +99,7 @@ def test_sprite_summary_includes_slices():
 
 
 def test_new_workflow_kinds_are_valid():
-    for kind in ("icon_set", "walk_template", "rpg_item_sheet", "validation", "batch"):
+    for kind in ("animation_cycle", "engine_metadata", "validation", "batch"):
         assert M.workflow_manifest(kind)["kind"] == kind
 
 

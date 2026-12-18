@@ -24,7 +24,6 @@ description: "Produce y audita pixel art original en Aseprite con Malloy MCP: SN
 | Aseprite/Malloy y comandos | `references/malloy-integration.md`, `references/aseprite-troubleshooting.md` |
 | SNES-HD auténtico o moderno | `references/snes-hd-style.md` |
 | Elegir y medir el estilo (SNES clásico, SNES premium, HD-2D) | `references/style-profiles.md` |
-| Generadores PGF (vistas, clips, mundos) y sus límites | `references/pgf-workflow.md` |
 | Nivel de calidad objetivo (chibi, monstruos, escenas RPG) y brecha actual | `references/visual-targets.md` |
 | Crear personajes RPG (razas, géneros, clases, proporciones) y monstruos | `references/characters.md` |
 | Dibujar cualquier sprite: piezas a píxel (20–96 px) o SVG reducido (más grande) | `references/vector-pixel-art.md` |
@@ -41,7 +40,7 @@ description: "Produce y audita pixel art original en Aseprite con Malloy MCP: SN
 
 ## Principios inviolables
 
-- **Un placeholder no es arte.** `create_character_sprite`, `create_tileset_project`, `make_8_direction_walk_template`, `scaffold_cycle` y `build_asset_from_spec` pueden crear estructura determinista. El agente DEBE pintar contenido deliberado, comprobar `pixels_written`, revisar los frames y presentar evidencia visual.
+- **Un placeholder no es arte.** `scaffold_cycle`, `add_frame` y `make_ui_panel` pueden crear estructura determinista. El agente DEBE pintar contenido deliberado, comprobar `pixels_written`, revisar los frames y presentar evidencia visual.
 - **No inventar herramientas ajenas.** Los comandos `look`, `preflight` y `sprite_manage` de Pebbly y `mcp__aseprite__*` de Pixel Plugin no equivalen a Malloy. Leer `tools/list` antes de usar firmas y argumentos.
 - **Escala 1x manda.** Revisar silueta, lectura de valores, clusters, separación de materiales y contraste con bioma en tamaño real. Previews 8x revelan errores de cluster; no validan legibilidad a 1x.
 - **Originalidad.** Estilos SNES-HD y Eastward son objetivos técnicos de arte, no permiso para copiar assets, diseños, composiciones o personajes de otras obras.

@@ -86,23 +86,15 @@ Making art that holds up, learned from this server's own output:
     finished sprite, and only the preview can say that. `export_game_asset_bundle`
     refuses art with a measured defect.
 
-PGF Master Lab & MasterSkill v4.0 integration:
+MasterSkill guidance and checks:
   * Call `master_skill_get_guidance` (or read `skill://aseprite-master/*` resources) for
     the P0-P8 production workflow, SNES-HD / Eastward art direction, and Godot/Unity export gates.
-  * Use `pgf_generate_asset`, `pgf_generate_character_views`, `pgf_generate_clip`,
-    `pgf_generate_npc`, `pgf_generate_monster`, `pgf_generate_world`, and
-    `pgf_generate_biome_pack` to generate deterministic, integer-grid semantic bases and
-    worlds, then materialize them as Region-layered `.aseprite` files for refinement.
-  * Validate manifests with `master_skill_validate_manifest`. Never treat a PGF
-    `SEMANTIC_BASE_READY` status as final `ART_APPROVED` without 1x visual review.
+  * Validate manifests with `master_skill_validate_manifest`.
   * Choose the look with `get_style_profile` (profile ids: snes_classic, snes_premium, hd2d)
-    and judge a sprite against it with `validate_sprite_against_style`. Pass `pgf_generate_clip`
-    the same design parameters as the views, or the clip is drawn in the default palette.
-    PGF is 96x96 and realistic in proportion; a 16x24 chibi is drawn by hand.
-  * For any Aseprite scripting/command/CLI capability beyond the high-level wrappers,
-    query `aseprite_manual_lookup` (bundled official `aseprite/api` docs) and invoke
-    `aseprite_run_command` (allowlisted document edits only, no scripts or file paths),
-    `aseprite_use_tool`, or `aseprite_cli_batch`.
+    and judge a sprite against it with `validate_sprite_against_style`.
+  * For Aseprite's own Lua API and commands, query `aseprite_manual_lookup` (bundled
+    official `aseprite/api` docs).
+  * `pgf_synthesize_sfx` writes small procedural sound effects (step, spark, chime).
 """
 
 # ---------------------------------------------------------------------------
@@ -268,16 +260,8 @@ READ_ONLY_TOOLS = frozenset({
     "list_sprites",
     "master_skill_get_guidance",
     "master_skill_validate_manifest",
-    "plan_asset_spec",
     "render_preview",
-    # Validates the spec document, reads the sprite through `get_sprite_info` and compares
-    # the two in Python; nothing is saved. It shipped without this entry, the same miss
-    # the paragraph above describes for three earlier tools, so a client prompted before
-    # every check of a built sprite against its spec.
-    "validate_asset_against_spec",
-    "validate_asset_spec",
     "validate_loop",
-    "validate_minecraft_texture",
     # Composes get_sprite_info, assess_sprite and get_palette, all read-only, and compares
     # their readings with a profile in Python; nothing is saved.
     "validate_sprite_against_style",

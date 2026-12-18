@@ -57,12 +57,10 @@ client wants.
 | --- | --- |
 | `uv --directory /path/to/aseprite-mcp run aseprite-mcp` | You have a source checkout. This is the form the README and the example config use. |
 | `uv --directory /path/to/aseprite-mcp run python -m aseprite_mcp` | Same, but it does not hold the console script open. See the note below. |
-| `uvx --from git+https://github.com/MalloyTheDev/aseprite-mcp aseprite-mcp` | You would rather not clone. uv fetches and caches the repo itself, at the head of `main`. |
-| `uvx --from git+https://github.com/MalloyTheDev/aseprite-mcp@v0.11.0 aseprite-mcp` | The same, pinned to the latest release. |
+| `uvx --from git+https://github.com/Malinicity/Aseprite_MPC aseprite-mcp` | You would rather not clone. uv fetches and caches the repo itself, at the head of `main`. |
 
-**Release versus main.** The unpinned forms track `main`, which can be ahead of the latest
-release (v0.11.0). Ask for `health_check` and read `version` and `tools_registered` to see
-which you are running: v0.11.0 reports 0.11.0 and 165 tools, and `main` has more. More in the
+**Release versus main.** This fork has no tagged releases, so both forms run `main`. Ask for
+`health_check` and read `tools_registered` to see what you are running: 166 here. More in the
 [README](../README.md#release-versus-main).
 
 **The console-script lock (Windows).** `uv run aseprite-mcp` executes
@@ -77,7 +75,7 @@ server while using it.
 **Do not run `uvx aseprite-mcp` without `--from`.** This project is not published to
 PyPI. The name `aseprite-mcp` there (checked November 2026) belongs to a different,
 unrelated project, so `uvx` would download and run someone else's code instead of this
-server. Always give `--from git+https://github.com/MalloyTheDev/aseprite-mcp`, as in the
+server. Always give `--from git+https://github.com/Malinicity/Aseprite_MPC`, as in the
 table above.
 
 ---
@@ -134,10 +132,10 @@ there: nothing that writes a file the caller owns is marked read-only.
 
 Key that list on the annotation rather than on the tool's name. The hint comes from a
 hand-curated `READ_ONLY_TOOLS` set in `src/aseprite_mcp/app.py`, not from a name pattern,
-and it is wider than any name pattern: of the twenty-one tools that carry it, only seven
+and it is wider than any name pattern: of the twenty-four tools that carry it, only nine
 are named `get_*`. A client keyed on `get_*` would keep prompting on `assess_sprite`,
 `diff_sprites`, `render_preview`, `list_sprites`, `list_slices`, `list_palette_usage`,
-`health_check`, `gui_available`, `plan_asset_spec` and the five `validate_*` tools, all of
+`health_check`, `gui_available` and the three `validate_*` tools, all of
 which the server does vouch for.
 
 ### Claude Code (CLI)

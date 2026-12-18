@@ -42,9 +42,8 @@ def test_export_png_no_clobber():
 
 
 # ----------------------------------------------------------------- export_tag_gif
-def test_export_tag_gif_no_clobber():
-    workflow.create_character_sprite("w/ov_tag", 16, 16)
-    workflow.make_4_frame_idle_animation("w/ov_tag.aseprite")  # adds the "idle" tag
+def test_export_tag_gif_no_clobber(idle_sprite):
+    idle_sprite("w/ov_tag")
     export.export_tag_gif("w/ov_tag.aseprite", "idle", "w/idle.gif")
     with pytest.raises(ExportError, match="already exists"):
         export.export_tag_gif("w/ov_tag.aseprite", "idle", "w/idle.gif")
@@ -68,7 +67,7 @@ def test_export_spritesheet_no_clobber_checks_data_output():
 
 # --------------------------------------------------------------------- bundle
 def test_bundle_no_clobber_round_trip():
-    workflow.create_character_sprite("w/ov_b1", 16, 16)
+    sprite.create_sprite("w/ov_b1.aseprite", 16, 16, background="#3878c8")
     workflow.export_game_asset_bundle("w/ov_b1.aseprite")
     with pytest.raises(ExportError, match="already exists"):
         workflow.export_game_asset_bundle("w/ov_b1.aseprite")
@@ -77,7 +76,7 @@ def test_bundle_no_clobber_round_trip():
 
 
 def test_bundle_fails_before_writing_any_file():
-    workflow.create_character_sprite("w/ov_b2", 16, 16)
+    sprite.create_sprite("w/ov_b2.aseprite", 16, 16, background="#3878c8")
     # Pre-create the LAST planned output (manifest.json); the up-front validation
     # pass should reject the bundle before any image export runs.
     # ensure_output_path, not config.resolve: a read-path resolve creates no directories,

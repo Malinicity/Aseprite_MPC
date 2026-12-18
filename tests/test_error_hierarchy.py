@@ -35,7 +35,6 @@ from aseprite_mcp.tools import (
     tags,
     tilemap,
     transform,
-    workflow,
 )
 
 TOOLS_DIR = pathlib.Path(batch.__file__).parent
@@ -142,7 +141,6 @@ REJECTIONS = [
     _case(tilemap.paint_tile_pixels, "h/x.aseprite", "tiles", 1, [{"x": 0, "y": 0}]),
     _case(drawing.draw_pixels, "h/x.aseprite", []),
     _case(palette.set_palette, "h/x.aseprite", []),
-    _case(workflow.create_tileset_project, "h/x.aseprite", tiles=[]),
     # Batch: the op registry rejects shape and frame errors before any launch.
     _case(batch.apply_operations, "h/x.aseprite", [{"op": "no_such_op", "args": {}}]),
     _case(

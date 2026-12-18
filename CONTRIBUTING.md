@@ -64,7 +64,7 @@ uv run --locked python scripts/gen_tool_docs.py --check
 python scripts/check_docs.py
 ```
 
-That is lint (which skips the vendored `src/pgf` and `src/art_library`), the Python-only
+That is lint, the Python-only
 tests, the generated tool reference, and a check of the Markdown. Docs are tested like code: the tool counts in the README, links and anchors, no
 em dash characters, and the locked `uv` form of contributor commands are all checked.
 

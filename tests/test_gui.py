@@ -6,7 +6,7 @@ only check capability detection and the missing-file guard.
 
 import pytest
 
-from aseprite_mcp.runner import AsepriteError
+from aseprite_mcp.core.errors import AsepriteError
 from aseprite_mcp.tools import gui
 
 

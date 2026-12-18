@@ -230,19 +230,10 @@ MAX_SMEAR_STEPS = 16
 # limit of the idea, since art with hundreds of colours has no "one step darker".
 MAX_SMEAR_SUBJECT_COLORS = 256
 
-# --- Workflow scaffolding -------------------------------------------------- #
-# These bound the most expensive calls in the server: one integer asks for frames, and
-# each frame used to cost two Aseprite launches.
-# 8 is the classic direction set and 16 is as fine-grained as directional sprite sheets
-# get drawn; 32 is double the finest.
-MAX_WALK_DIRECTIONS = 32
-# A hand-drawn walk cycle is 4-12 frames; 32 covers the most detailed run cycle. With
-# the direction cap this bounds a template at 1,024 frames.
+# --- Cycle scaffolding ----------------------------------------------------- #
+# One integer asks for frames. A hand-drawn walk cycle is 4-12 frames; 32 covers the most
+# detailed run cycle.
 MAX_FRAMES_PER_DIRECTION = 32
-# Maximum cells in a scaffolded grid sheet (icon set / item sheet / tileset starter).
-# Each cell is a placeholder plus a named slice, so cells cost launches. 1,024 cells is
-# a 32x32 grid: a larger atlas than any of these scaffolds is meant to start.
-MAX_GRID_CELLS = 1_024
 # Frames one `import_spritesheet` call may create. Not a time bound: measured, 16,384
 # frames of 2x2 import in 0.6s. It is here because the frame count is the sheet's area
 # divided by the cell's, so a 1x1 cell on a large sheet asks for millions of frames, past
@@ -261,24 +252,6 @@ MAX_PREVIEW_EDGE = 2_048
 # extrude covers a frame's own edge. The sheet grows by the padding around every cell, so
 # with no ceiling it was a size request with none either; 64 is far past any use.
 MAX_SHEET_PADDING = 64
-
-# --- Declarative asset specs ----------------------------------------------- #
-# The spec layer amplifies harder than any tool: one integer becomes two batch operations
-# per frame, and one list entry becomes a whole Aseprite launch at build time. Uncapped,
-# `frame_count: 200000` planned 400,000 operations in a third of a second and returned
-# every one of them inside the manifest, so the dry run that exists to be a cheap
-# pre-flight was neither cheap nor safe to point at an untrusted document.
-#
-# The frame caps sit well under MAX_BATCH_OPERATIONS (two operations per frame) so a spec
-# inside them normally fits one structural batch; the planner still checks the aggregate,
-# because per-field caps do not bound the sum.
-MAX_SPEC_ANIMATION_FRAMES = 120
-MAX_SPEC_TOTAL_FRAMES = 240
-MAX_SPEC_LAYERS = 64
-# Slices and exports each cost a separate Aseprite launch rather than one batch operation,
-# so a long list costs process launches, not memory.
-MAX_SPEC_SLICES = 256
-MAX_SPEC_EXPORTS = 32
 
 # --- Geometry -------------------------------------------------------------- #
 # Maximum length of either canvas axis. Aseprite's own file format tops out at

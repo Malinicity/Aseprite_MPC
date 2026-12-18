@@ -405,32 +405,6 @@ def get_tilemap(filename: str, layer: str, frame: int = 1) -> dict:
     return result
 
 
-def read_tilemap_cell(filename: str, layer: str, column: int, row: int, frame: int = 1) -> dict:
-    """One cell of a tilemap, for the studio's tile picker: not a tool.
-
-    `get_tilemap` sends the whole grid, which for small tiles on a large canvas is
-    millions of cells to pick one. Returns {"inside": false} for a cell outside the map,
-    otherwise {"inside": true, "index", "flip_x", "flip_y", "flip_d"}. The cell is
-    counted from the map's own top left corner, as `get_tilemap` and `set_tiles` count.
-    """
-    args = {"src": lua_path(resolve_path(filename)), "layer": layer,
-            "frame": FrameRef.arg("frame", frame), "column": column, "row": row}
-    body = _TM + """
-    local cel = layer:cel(framenum)
-    if cel == nil or cel.image == nil or ARG.column < 0 or ARG.row < 0
-        or ARG.column >= cel.image.width or ARG.row >= cel.image.height then
-      RESULT = { inside = false }
-      return
-    end
-    local cell = cel.image:getPixel(ARG.column, ARG.row)
-    RESULT = { inside = true, index = app.pixelColor.tileI(cell), flags = app.pixelColor.tileF(cell) }
-    """
-    result = run_lua(body, args)
-    if not result.get("inside"):
-        return {"inside": False}
-    return {"inside": True, "index": result["index"], **decode_flips(result["flags"])}
-
-
 @mcp.tool()
 def get_tileset(filename: str, layer: str) -> list[dict | Image]:
     """Show the tiles of a tilemap layer as one PNG strip, in index order, at 1x.

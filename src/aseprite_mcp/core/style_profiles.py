@@ -208,11 +208,10 @@ HD2D = StyleProfile(
                     "sparse on a larger screen (Acquire / Nintendo Everything)."),
         (REFERENCE, "The sequel aimed for art that 'just barely' reads as pixel art."),
         (CONVENTION, "No studio has published per-character pixel sizes or colour counts, so "
-                     "every size and colour figure in this profile is this project's budget. "
-                     "96x96 is the native size of the PGF generators."),
+                     "every size and colour figure in this profile is this project's budget."),
     ),
-    workflow=("create_sprite", "pgf_generate_character_views", "draw_pixel_map",
-              "pgf_illuminate_asset", "surface_emission", "assess_sprite",
+    workflow=("create_sprite", "compose_sprite_parts", "draw_pixel_map",
+              "shade_region_by_light", "surface_emission", "assess_sprite",
               "validate_sprite_against_style", "validate_loop", "export_game_asset_bundle",
               "export_godot_spriteframes"),
 )

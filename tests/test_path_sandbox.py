@@ -18,7 +18,6 @@ the tests for them are gated the same way; CI runs on ubuntu, where every one of
 component spellings is a legal filename and refusing it would be over-rejection.
 """
 
-import json
 import os
 import subprocess
 from pathlib import Path
@@ -26,10 +25,9 @@ from pathlib import Path
 import pytest
 
 from aseprite_mcp.core import config
-from aseprite_mcp.core.errors import ExportError, WorkspaceError
+from aseprite_mcp.core.errors import WorkspaceError
 from aseprite_mcp.core.paths import ensure_output_path
 from aseprite_mcp.tools import inspect as inspect_tools
-from aseprite_mcp.tools import minecraft as mct
 
 windows_only = pytest.mark.skipif(
     os.name != "nt",
@@ -343,84 +341,11 @@ def test_list_sprites_does_not_follow_a_symlink_out_of_the_workspace(ws, tmp_pat
 
 
 # ============================================= #56 Minecraft pack_root sandbox
-@pytest.fixture
-def stub_export(monkeypatch):
-    """Stand in for the Aseprite-backed export calls, writing a stub PNG where asked."""
-    def fake_info(filename):
-        return {"path": filename, "width": 16, "height": 16, "colorMode": "rgb",
-                "frameCount": 1, "layers": [{"name": "base"}], "tags": [], "slices": []}
-
-    def fake_png(**kw):
-        out = ensure_output_path(kw["output"], overwrite=True)
-        out.write_bytes(b"\x89PNG stub")
-        return {"ok": True, "output": str(out)}
-
-    monkeypatch.setattr(mct.inspect, "get_sprite_info", fake_info)
-    monkeypatch.setattr(mct.export, "export_png", fake_png)
-
-
-def test_export_finds_pack_mcmeta_inside_the_workspace(ws, stub_export):
-    """The plain bug: the texture lands under <ws>/<pack_root>/, so an unresolved
-    `Path(pack_root)` checked the process working directory and a correctly built pack
-    always reported a missing pack.mcmeta."""
-    mct.write_pack_mcmeta("packs/good", overwrite=True)
-    assert (ws / "packs" / "good" / "pack.mcmeta").is_file()
-    out = mct.export_minecraft_texture("grate.aseprite", pack_root="packs/good",
-                                       namespace="mcsc", category="block", overwrite=True)
-    assert not [w for w in out["warnings"] if "pack.mcmeta" in w]
-
-
-def test_export_still_warns_when_the_pack_is_not_initialised(ws, stub_export):
-    out = mct.export_minecraft_texture("grate.aseprite", pack_root="packs/bare",
-                                       namespace="mcsc", category="block", overwrite=True)
-    assert any("pack.mcmeta" in w for w in out["warnings"])
-
-
-def test_export_pack_root_cannot_escape_the_workspace(ws, stub_export):
-    """An escaping pack_root must be refused, not turned into an existence oracle."""
-    with pytest.raises((WorkspaceError, ExportError)):
-        mct.export_minecraft_texture("grate.aseprite", pack_root="../outside",
-                                     namespace="mcsc", category="block", overwrite=True)
 
 
 def _animated_info(filename):
     return {"path": filename, "width": 16, "height": 16, "colorMode": "rgb",
             "frameCount": 4, "layers": [{"name": "base"}], "tags": [], "slices": []}
-
-
-def test_export_does_not_write_the_png_when_the_sidecar_is_in_the_way(ws, monkeypatch):
-    """Up-front validation: an existing sidecar used to leave a stripped PNG behind."""
-    def exploding_sheet(**kw):
-        raise AssertionError("export ran despite an existing sidecar")
-
-    monkeypatch.setattr(mct.inspect, "get_sprite_info", _animated_info)
-    monkeypatch.setattr(mct.export, "export_spritesheet", exploding_sheet)
-    sidecar = ensure_output_path("packs/p/assets/mcsc/textures/block/lava.png.mcmeta",
-                                 overwrite=True)
-    sidecar.write_text("{}", encoding="utf-8")
-    with pytest.raises(ExportError, match="already exists"):
-        mct.export_minecraft_texture("lava.aseprite", pack_root="packs/p",
-                                     namespace="mcsc", category="block",
-                                     texture_name="lava")
-
-
-def test_validate_finds_the_sidecar_inside_the_workspace(ws, monkeypatch):
-    """`validate_minecraft_texture` had the same unresolved pack_root."""
-    monkeypatch.setattr(mct.inspect, "get_sprite_info", _animated_info)
-    png = ensure_output_path("packs/v/assets/mcsc/textures/block/lava.png", overwrite=True)
-    png.write_bytes(b"stub")
-    png.with_suffix(".png.mcmeta").write_text(json.dumps({"animation": {}}), encoding="utf-8")
-    out = mct.validate_minecraft_texture("lava.aseprite", category="block",
-                                        pack_root="packs/v", namespace="mcsc",
-                                        texture_name="lava")
-    assert out["validation"]["passed"], out["validation"]["errors"]
-
-
-def test_validate_refuses_a_pack_root_outside_the_workspace(ws, stub_export):
-    with pytest.raises(ExportError, match="cannot be checked"):
-        mct.validate_minecraft_texture("lava.aseprite", category="block",
-                                       pack_root="../outside", namespace="mcsc",
-                                       texture_name="lava")
 
 
 # ================================================ #56 create_parent on reads
