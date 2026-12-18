@@ -27,6 +27,7 @@ description: "Produce y audita pixel art original en Aseprite con Malloy MCP: SN
 | Generadores PGF (vistas, clips, mundos) y sus límites | `references/pgf-workflow.md` |
 | Nivel de calidad objetivo (chibi, monstruos, escenas RPG) y brecha actual | `references/visual-targets.md` |
 | Dibujar un sujeto con detalle en SVG y reducirlo a pixel art por capas | `references/vector-pixel-art.md` |
+| Escenas cenitales, autotile de 47 tiles, props y paneles de UI en paleta cerrada | `references/scene-tiles-ui.md` |
 | Cinemático, inspiración técnica Eastward | `references/eastward-cinematic-style.md` |
 | Personajes, criaturas, idle, walk, attack | `references/character-animation.md` |
 | Tiles, terreno, biomas, oclusión | `references/tiles-biomes.md`, `references/portfolio-consistency.md` |

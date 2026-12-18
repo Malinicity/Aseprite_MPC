@@ -62,7 +62,7 @@ def test_master_mcp_registers_pgf_and_skill_tools() -> None:
         "create_sprite",
     }
     assert expected.issubset(names)
-    assert len(names) == 186
+    assert len(names) == 189
 
 
 def test_pgf_asset_and_lua_bridge_pure(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

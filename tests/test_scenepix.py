@@ -1,0 +1,155 @@
+"""Pure tests of the terrain, scene and UI core (no Aseprite needed)."""
+
+from __future__ import annotations
+
+import numpy as np
+import pytest
+
+from aseprite_mcp.core import scenepix as sp
+from aseprite_mcp.core import vectorpix as vp
+from aseprite_mcp.core.errors import ValidationFailed
+
+GRASS, DIRT, INK = (80, 200, 120), (200, 110, 80), (30, 20, 50)
+
+
+def terrain(**kw) -> sp.Terrain:
+    tex = sp.scatter_texture(16, GRASS, [((60, 160, 100), "tuft", 5)], seed=1)
+    return sp.Terrain(tex, **kw)
+
+
+def test_blob47_has_47_distinct_tiles():
+    assert len(sp.BLOB47) == 47
+    assert sp.reduce_mask(255) == 255 and sp.reduce_mask(0) == 0
+    # a diagonal with a missing edge neighbour is folded away
+    assert sp.reduce_mask(sp.NE) == 0 and sp.reduce_mask(sp.N | sp.E | sp.NE) == 7
+
+
+def test_neighbour_mask_counts_the_map_edge_as_more_terrain():
+    cells = np.array([[True, False], [True, True]])
+    mask = sp.neighbour_mask(cells, 0, 0)
+    assert mask & sp.N and mask & sp.W and mask & sp.NW   # off the map: same terrain
+    assert not mask & sp.E                               # a real, empty neighbour
+    assert mask & sp.S and mask & sp.SE
+    assert sp.neighbour_mask(np.zeros((3, 3), bool), 1, 1) == 0
+
+
+def test_scatter_texture_is_seamless_and_deterministic():
+    a = sp.scatter_texture(16, GRASS, [(DIRT, "pebble", 4)], seed=3)
+    b = sp.scatter_texture(16, GRASS, [(DIRT, "pebble", 4)], seed=3)
+    assert (a == b).all()
+    assert (a != sp.scatter_texture(16, GRASS, [(DIRT, "pebble", 4)], seed=4)).any()
+    assert len(np.unique(a.reshape(-1, 4), axis=0)) == 2
+    with pytest.raises(ValidationFailed):
+        sp.scatter_texture(16, GRASS, [(DIRT, "nope", 1)])
+
+
+def test_full_mask_tile_is_pure_texture_and_isolated_tile_has_an_edge():
+    t = terrain(rim=(INK, DIRT), inset=2, rounding=3)
+    full = sp.blob_tile(255, 16, t)
+    assert (full[..., 3] == 255).all()
+    assert not any(tuple(p[:3]) == INK for p in full.reshape(-1, 4))
+    alone = sp.blob_tile(0, 16, t)
+    assert (alone[..., 3] == 0).any()                       # the empty border
+    assert any(tuple(p[:3]) == INK for p in alone.reshape(-1, 4))  # the outline
+
+
+def test_tiles_continue_across_a_seam():
+    t = terrain(rim=(INK,), inset=2, rounding=3)
+    left = sp.blob_tile(sp.E, 16, t, origin=(0, 0))
+    right = sp.blob_tile(sp.W, 16, t, origin=(0, 16))
+    # the shared edge columns are both open (full alpha) so the join has no gap
+    assert (left[3:13, -1, 3] == 255).all() and (right[3:13, 0, 3] == 255).all()
+
+
+def test_atlas_lists_every_tile_once():
+    atlas, where = sp.blob_atlas(8, terrain(rim=(INK,), inset=1, rounding=2), columns=8)
+    assert atlas.shape == (6 * 8, 8 * 8, 4)
+    assert len(where) == 47 and len(set(where.values())) == 47
+
+
+def test_fringe_is_independent_of_where_the_tile_is_cut():
+    t = terrain(rim=(INK,), inset=3, rounding=3, fringe=2, fringe_seed=1)
+    cells = np.zeros((6, 6), bool)
+    cells[1:5, 1:5] = True
+    big = np.kron(cells, np.ones((8, 8), bool))
+    whole = sp.draw_terrain(big, t)
+    again = sp.draw_terrain(big, t)
+    assert (whole == again).all()
+    sub = sp.draw_terrain(big[8:40, 8:40], t, origin=(8, 8))
+    # the interior of the cropped draw agrees with the whole where edge padding does not interfere
+    assert (sub[12:20, 12:20] == whole[20:28, 20:28]).all()
+
+
+def test_compose_scene_layers_snap_and_limits():
+    base = terrain()
+    path = terrain(rim=(INK,), inset=2, rounding=3, shadow=INK, shadow_width=1)
+    sprite = np.zeros((6, 6, 4), np.uint8)
+    sprite[1:6, 1:5] = (*DIRT, 255)
+    ground, props = sp.compose_scene(["....", ".PP.", "..S."], 8, base, {"P": path},
+                                     {"S": sp.Prop(sprite, (3, 5))}, prop_shadow=INK)
+    assert ground.shape == props.shape == (24, 32, 4)
+    assert (ground[..., 3] == 255).all() and (props[..., 3] > 0).any()
+    pal = [GRASS, DIRT, INK, (60, 160, 100)]
+    assert set(sp.colours_in(sp.snap_to_palette(ground, pal))) <= set(pal)
+    with pytest.raises(ValidationFailed):
+        sp.compose_scene(["..", "."], 8, base, {})
+    with pytest.raises(ValidationFailed):
+        sp.compose_scene(["?"], 8, base, {})
+    with pytest.raises(ValidationFailed):
+        sp.compose_scene(["." * 200] * 100, 8, base, {})
+
+
+def test_decor_is_deterministic_and_validated():
+    base = terrain()
+    sprite = np.zeros((4, 4, 4), np.uint8)
+    sprite[:] = (*DIRT, 255)
+    props = {"R": sp.Prop(sprite, (2, 3))}
+    rows = ["." * 6] * 6
+    one = sp.compose_scene(rows, 8, base, {}, props, decor=[sp.Decor("R", None, 0.4, 1)])
+    two = sp.compose_scene(rows, 8, base, {}, props, decor=[sp.Decor("R", None, 0.4, 1)])
+    assert (one[1] == two[1]).all() and (one[1][..., 3] > 0).any()
+    with pytest.raises(ValidationFailed):
+        sp.compose_scene(rows, 8, base, {}, props, decor=[sp.Decor("X", None, 0.4)])
+    with pytest.raises(ValidationFailed):
+        sp.compose_scene(rows, 8, base, {}, props, decor=[sp.Decor("R", None, 2.0)])
+
+
+def test_ui_panel_and_slots():
+    c = {"fill": (90, 60, 50), "border": (140, 90, 70), "light": (200, 150, 110),
+         "shade": (50, 30, 30), "ink": INK}
+    panel = sp.ui_panel(40, 30, radius=2, **c)
+    assert panel.shape == (30, 40, 4)
+    assert tuple(panel[0, 0]) == (0, 0, 0, 0)               # rounded corner is open
+    assert tuple(panel[15, 0][:3]) == INK                   # outline on the edge
+    assert tuple(panel[15, 20][:3]) == c["fill"]
+    slotted = sp.ui_slots(panel, 2, 1, 10, 2, 6, 8, fill=c["shade"], border=INK, shade=INK)
+    assert (slotted != panel).any()
+    with pytest.raises(ValidationFailed):
+        sp.ui_slots(panel, 9, 9, 10, 2, 6, 8, fill=INK, border=INK, shade=INK)
+    with pytest.raises(ValidationFailed):
+        sp.ui_panel(8, 8, radius=1, **c)
+
+
+def test_ramp_goes_dark_to_light_with_the_hue_moving():
+    r = sp.ramp((200, 110, 80), 5)
+    lums = [sum(c) for c in r]
+    assert lums == sorted(lums) and len(set(r)) == 5
+
+
+def _flat_blob_svg() -> str:
+    return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">'
+            '<circle cx="20" cy="20" r="17" fill="#c9a070"/></svg>')
+
+
+def test_shade_adds_bands_and_stays_inside_a_locked_palette():
+    plain = vp.pixelize_svg(_flat_blob_svg(), 40, 40, colors=4, shade=0.0)
+    shaded = vp.pixelize_svg(_flat_blob_svg(), 40, 40, colors=4, shade=0.7)
+    assert plain.stats["shaded_pixels"] == 0 and shaded.stats["shaded_pixels"] > 0
+    assert shaded.stats["colors_used"] > plain.stats["colors_used"]
+    locked = [(201, 160, 112), (150, 110, 90), (230, 200, 150), (36, 26, 46)]
+    held = vp.pixelize_svg(_flat_blob_svg(), 40, 40, palette=locked, shade=0.7, outline="none")
+    assert set(held.palette) <= set(locked)
+    with pytest.raises(ValidationFailed):
+        vp.pixelize_svg(_flat_blob_svg(), 40, 40, shade=2.0)
+    with pytest.raises(ValidationFailed):
+        vp.pixelize_svg(_flat_blob_svg(), 40, 40, shade=0.5, light="below")

@@ -107,7 +107,8 @@ def _write(art: vectorpix.PixelArt, dst: Path) -> dict[str, Any]:
     }
 
 
-def _options(colors, palette, outline, outline_strength, ink, detail, cleanup, seed) -> dict:
+def _options(colors, palette, outline, outline_strength, ink, detail, cleanup, seed,
+             shade=0.0, light="top-left") -> dict:
     vectorpix.check_colors(int(colors))
     return {
         "colors": int(colors),
@@ -118,6 +119,8 @@ def _options(colors, palette, outline, outline_strength, ink, detail, cleanup, s
         "detail": float(detail),
         "cleanup": bool(cleanup),
         "seed": int(seed),
+        "shade": float(shade),
+        "light": str(light),
     }
 
 
@@ -136,6 +139,8 @@ def svg_to_pixel_art(
     detail: float = 0.4,
     cleanup: bool = True,
     seed: int = 0,
+    shade: float = 0.0,
+    light: str = "top-left",
     overwrite: bool = False,
 ) -> dict[str, Any]:
     """Turn an SVG drawing into true pixel art: a layered .aseprite on a fixed pixel grid.
@@ -184,10 +189,17 @@ def svg_to_pixel_art(
             0 is plain majority vote (default 0.4).
         cleanup: Absorb isolated near-duplicate pixels (default True).
         seed: Palette derivation seed; the same drawing and seed give the same pixels.
+        shade: 0 to 1 (default 0 = off). Adds a hue-shifted shadow band on the side of each
+            flat region away from `light` and a highlight band on the side facing it. A modest
+            volume pass for flat drawings; it roughly doubles the colour count and softens
+            small faces, so draw your own shade shapes where it matters. With a locked
+            `palette` the bands snap to colours that palette has.
+        light: Where the light comes from: top-left (default), top, top-right, left, right.
         overwrite: Replace `output` if it exists.
     """
     dst = ensure_output_path(output, overwrite=overwrite)
-    opts = _options(colors, palette, outline, outline_strength, ink, detail, cleanup, seed)
+    opts = _options(colors, palette, outline, outline_strength, ink, detail, cleanup, seed,
+                    shade, light)
     art = vectorpix.pixelize_svg(svg, int(width), int(height), supersample=int(supersample), **opts)
     return _write(art, dst)
 
@@ -208,6 +220,8 @@ def image_to_pixel_art(
     detail: float = 0.4,
     cleanup: bool = True,
     seed: int = 0,
+    shade: float = 0.0,
+    light: str = "top-left",
     overwrite: bool = False,
 ) -> dict[str, Any]:
     """Turn a picture file (PNG/JPG/BMP) into true pixel art: a layered .aseprite.
@@ -236,6 +250,8 @@ def image_to_pixel_art(
         detail: 0 to 1; how strongly a small, different colour beats the block's majority.
         cleanup: Absorb isolated near-duplicate pixels (default True).
         seed: Palette derivation seed.
+        shade: 0 to 1 (default 0 = off); see `svg_to_pixel_art`.
+        light: top-left (default), top, top-right, left or right.
         overwrite: Replace `output` if it exists.
     """
     src = resolve_path(source)
@@ -243,7 +259,8 @@ def image_to_pixel_art(
         raise AsepriteError(f"No such image: {src}")
     check_image_dimensions(str(src))
     dst = ensure_output_path(output, overwrite=overwrite)
-    opts = _options(colors, palette, outline, outline_strength, ink, detail, cleanup, seed)
+    opts = _options(colors, palette, outline, outline_strength, ink, detail, cleanup, seed,
+                    shade, light)
     art = vectorpix.pixelize_png(src.read_bytes(), int(width), int(height),
                                  supersample=int(supersample), remove_background=bool(remove_background),
                                  **opts)

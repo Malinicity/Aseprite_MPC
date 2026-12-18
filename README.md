@@ -49,7 +49,7 @@ and leave the source alone, and a handful never start Aseprite at all. See
 [what a tool call launches](docs/DEVELOPMENT.md#what-a-tool-call-launches) for which is
 which.
 
-- **186 tools** across every part of a sprite: drawing (pixel-perfect and anti-aliased),
+- **189 tools** across every part of a sprite: drawing (pixel-perfect and anti-aliased),
   custom brushes and symmetry, ramp-aware shading, selections that scope later edits,
   palettes, layers, frames, cels, animation tags, slices and 9-patch, effects, text,
   tilemaps, transforms, and export (per-layer, per-tag, sprite sheets, GIF, onion-skin,
@@ -669,7 +669,7 @@ To tell which release a running server is, ask for `health_check` and read `vers
 and reports its version as 0.9.0, which was a bug in that release. A checkout of `main` keeps
 reporting the latest release's version until the next one is cut, so quote the commit as
 well when you report a problem from `main`. The PGF, MasterSkill and native-command tools
-and `get_tileset` (19 of the 186 listed here) are not in v0.11.0.
+and `get_tileset` (19 of the 189 listed here) are not in v0.11.0.
 
 ## Configuration
 
@@ -826,7 +826,7 @@ consistent as it grows. Always present: `ok`, `schema_version`, `kind`, `created
 `selection_applied` and `linked_frames_also_changed`. Top level rather than in a `pixels`
 section of their own, because the sections above each describe the *product* while these
 are a verdict on the *call*, and because every other result in this server reports them
-there: one rule reads them across all 186 tools. They are **absent rather than zero**, so a
+there: one rule reads them across all 189 tools. They are **absent rather than zero**, so a
 key that is present at all means there is something to read, and a tool that writes no
 pixels grows no `0` that reads as a claim about pixels. `apply_operations` used to drop
 them, which let a batch report `status: applied` for an op whose every pixel an active
@@ -1185,6 +1185,15 @@ Detailed subjects are drawn as SVG shapes, where curves, overlaps and shade shap
 | `svg_to_pixel_art` | Turn an SVG drawing into a layered `.aseprite` on a fixed grid (palette derived or locked, supersampled vote, despeckle, keyline; one Aseprite layer per `layer-NAME` group). |
 | `image_to_pixel_art` | The same reduction for a PNG/JPG already in the workspace, fitted without distortion with a flat background made transparent. |
 | `compare_with_reference` | Show a sprite and a reference image side by side at the same displayed height, nearest-neighbour, with sizes and colour counts. Shows, does not judge. |
+
+### Terrain autotiles, scene composer and UI panels (closed palette)
+For top-down scenes (the ref 4 / Epic RPG style): a terrain is a texture, an edge (outline outside, light lip inside), a cast shadow and rounded or bushy corners. `autotile_blob47` draws its 47 tiles and a 256-entry neighbour-mask lookup; `compose_scene` builds a whole map from a text grid, terrain definitions, SVG props and scattered decor, snapped to one closed palette in two layers (`ground`, `props`); `make_ui_panel` draws a framed 9-slice panel with an optional slot grid. Results are `TECHNICAL_PASS` only. See [`master_skill/references/scene-tiles-ui.md`](master_skill/references/scene-tiles-ui.md).
+
+| Tool | Description |
+| --- | --- |
+| `autotile_blob47` | Draw the 47-tile blob autotile atlas of one terrain, with the tile index of every neighbour mask. |
+| `compose_scene` | Compose a text-map scene (terrains with edges and corners, SVG props, decor) into a `ground` + `props` `.aseprite` on a closed palette. |
+| `make_ui_panel` | Draw a framed panel (outline, border, bevel, optional studs and slot grid) and report its 9-slice margin. |
 
 ### Aseprite official API, CLI batch & native commands
 | Tool | Description |

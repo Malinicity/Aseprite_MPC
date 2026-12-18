@@ -1,0 +1,337 @@
+"""Tile, scene and UI tools: terrain autotiles, a map composer and framed panels.
+
+They sit next to `svg_to_pixel_art`: props and characters are drawn there (or as SVG inside
+`compose_scene`), these tools turn a handful of terrain definitions and a text map into a
+layered scene on one closed palette. Output is a layered `.aseprite` to refine by hand.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+import numpy as np
+
+from ..app import mcp
+from ..core import scenepix, vectorpix
+from ..core.errors import ValidationFailed
+from ..core.paths import ensure_output_path
+from .vector_art import _STATUS, _write
+
+_MAX_TERRAINS = 8
+_MAX_PROPS = 24
+_MAX_DECOR = 16
+_MAX_MARKS = 12
+_TERRAIN_KEYS = {"base", "marks", "texture_size", "seed", "rim", "lip", "lip_dir", "shadow",
+                 "shadow_width", "shadow_dir", "inset", "rounding", "fringe", "fringe_seed"}
+_PROP_KEYS = {"svg", "width", "height", "foot"}
+_DECOR_KEYS = {"prop", "on", "density", "seed"}
+_PANEL_KEYS = {"fill", "border", "light", "shade", "ink", "stud"}
+_SLOT_KEYS = {"columns", "rows", "size", "gap", "left", "top", "fill", "border", "shade"}
+
+
+def _hex(c: tuple[int, int, int]) -> str:
+    return "#{:02x}{:02x}{:02x}".format(*c)
+
+
+def _pair(value: Any, name: str) -> tuple[int, int]:
+    if not (isinstance(value, (list, tuple)) and len(value) == 2
+            and all(isinstance(v, int) and not isinstance(v, bool) for v in value)):
+        raise ValidationFailed(f"{name} must be two integers")
+    return int(value[0]), int(value[1])
+
+
+def _number(spec: dict, key: str, default: float, low: float, high: float) -> float:
+    value = spec.get(key, default)
+    if isinstance(value, bool) or not isinstance(value, (int, float)) \
+            or not low <= float(value) <= high:
+        raise ValidationFailed(f"{key} must be a number from {low} to {high}")
+    return float(value)
+
+
+def _only_keys(spec: Any, allowed: set[str], what: str) -> dict:
+    if not isinstance(spec, dict):
+        raise ValidationFailed(f"{what} must be an object")
+    extra = sorted(set(spec) - allowed)
+    if extra:
+        raise ValidationFailed(f"{what} has unknown key(s) {extra}; allowed: {sorted(allowed)}")
+    return spec
+
+
+def _terrain(spec: Any, tile: int, what: str) -> scenepix.Terrain:
+    spec = _only_keys(spec, _TERRAIN_KEYS, what)
+    if "base" not in spec:
+        raise ValidationFailed(f"{what} needs a 'base' colour")
+    size = int(_number(spec, "texture_size", tile, 4, scenepix.MAX_TILE))
+    marks_in = spec.get("marks", [])
+    if not isinstance(marks_in, list) or len(marks_in) > _MAX_MARKS:
+        raise ValidationFailed(f"{what}: marks must be a list of at most {_MAX_MARKS}")
+    marks = []
+    for m in marks_in:
+        m = _only_keys(m, {"color", "shape", "count"}, f"{what} mark")
+        count = int(_number(m, "count", 1, 0, 256))
+        marks.append((vectorpix.parse_hex(str(m.get("color", ""))), str(m.get("shape", "dot")),
+                      count))
+    texture = scenepix.scatter_texture(size, vectorpix.parse_hex(str(spec["base"])), marks,
+                                       int(_number(spec, "seed", 0, 0, 1_000_000)))
+    rim = tuple(vectorpix.parse_hex(str(c)) for c in spec.get("rim", []))
+    if len(rim) > 3:
+        raise ValidationFailed(f"{what}: rim takes at most 3 colours (outside in)")
+    shadow = spec.get("shadow")
+    return scenepix.Terrain(
+        texture=texture,
+        rim=rim,
+        shadow=vectorpix.parse_hex(str(shadow)) if shadow else None,
+        shadow_width=int(_number(spec, "shadow_width", 2 if shadow else 0, 0, 6)),
+        inset=_number(spec, "inset", 0, 0, 12),
+        rounding=_number(spec, "rounding", 0, 0, 12),
+        shadow_dir=_pair(spec.get("shadow_dir", [0, 1]), "shadow_dir"),
+        lip=vectorpix.parse_hex(str(spec["lip"])) if spec.get("lip") else None,
+        lip_dir=_pair(spec.get("lip_dir", [-1, -1]), "lip_dir"),
+        fringe=int(_number(spec, "fringe", 0, 0, 3)),
+        fringe_seed=int(_number(spec, "fringe_seed", 0, 0, 1_000_000)),
+    )
+
+
+def _to_pixels(image: np.ndarray) -> vectorpix.Pixels:
+    ys, xs = np.nonzero(image[..., 3] > 0)
+    return {(int(x), int(y)): (int(image[y, x, 0]), int(image[y, x, 1]), int(image[y, x, 2]))
+            for y, x in zip(ys, xs, strict=True)}
+
+
+def _art(layers: dict[str, np.ndarray], stats: dict) -> vectorpix.PixelArt:
+    h, w = next(iter(layers.values())).shape[:2]
+    art = vectorpix.PixelArt(w, h)
+    for name, image in layers.items():
+        art.layers[name] = _to_pixels(image)
+    used = {c for px in art.layers.values() for c in px.values()}
+    art.palette = sorted(used, key=lambda c: (sum(c), c))
+    stats = {**stats, "colors_used": len(art.palette), "warnings": stats.get("warnings", [])}
+    art.stats = stats
+    return art
+
+
+def _palette(palette: list[str]) -> list[tuple[int, int, int]]:
+    if not palette or len(palette) > vectorpix.MAX_COLORS:
+        raise ValidationFailed(f"palette must list 1 to {vectorpix.MAX_COLORS} colours")
+    return [vectorpix.parse_hex(c) for c in palette]
+
+
+@mcp.tool()
+def autotile_blob47(
+    output: str,
+    terrain: dict[str, Any],
+    palette: list[str] | None = None,
+    tile_size: int = 16,
+    columns: int = 8,
+    overwrite: bool = False,
+) -> dict[str, Any]:
+    """Build the 47-tile "blob" autotile set of one terrain as a tile atlas (.aseprite).
+
+    A terrain (path, grass, water, snow) that meets other ground needs a tile for each way
+    its neighbours can sit around it: 47 distinct cases once corner neighbours that do not
+    matter are folded away. This draws all 47 from a terrain description: a texture, an
+    edge made of rim colours (outline outside, lip inside), a shadow cast on what lies beneath,
+    and rounded or bushy corners. The tiles continue each other's pattern, so a map made from
+    them has no seams.
+
+    The result gives, per tile, its column, row and index (row * columns + column) and a
+    256-entry `lookup` from the raw 8-bit neighbour mask to a tile index, ready to use from a
+    map: the bits are N=1, NE=2, E=4, SE=8, S=16, SW=32, W=64, NW=128, set when that
+    neighbour is the same terrain (the map edge counts as the same terrain).
+
+    Terrain keys:
+      base (colour, required) and marks [{color, shape, count}] describe the texture; shapes:
+      dot, dash, blade, tuft, stroke, pebble. texture_size (default tile_size), seed.
+      rim: up to 3 colours, outside in. lip: light colour on the edge facing lip_dir
+      (default [-1, -1], light from the top-left). shadow, shadow_width, shadow_dir ([0, 1] =
+      falls down). inset: how far the edge sits inside the cell (keep it at least
+      shadow_width + 1). rounding: corner radius in pixels. fringe 0 to 3 makes a bushy,
+      bumpy edge (fringe_seed varies it).
+
+    Args:
+        output: Destination .aseprite (no-clobber unless overwrite).
+        terrain: The terrain description above.
+        palette: Optional closed palette ("#RRGGBB" strings, up to 64): every pixel snaps to it.
+        tile_size: Tile edge in pixels, 4 to 64 (default 16).
+        columns: Tiles per atlas row, 1 to 47 (default 8).
+        overwrite: Replace `output` if it exists.
+    """
+    size, cols = int(tile_size), int(columns)
+    if not 4 <= size <= scenepix.MAX_TILE or not 1 <= cols <= 47:
+        raise ValidationFailed(f"tile_size must be 4..{scenepix.MAX_TILE} and columns 1..47")
+    dst = ensure_output_path(output, overwrite=overwrite)
+    spec = _terrain(terrain, size, "terrain")
+    atlas, where = scenepix.blob_atlas(size, spec, cols)
+    if palette:
+        atlas = scenepix.snap_to_palette(atlas, _palette(palette))
+    art = _art({"tiles": atlas}, {"tiles": 47, "tile_size": size})
+    result = _write(art, dst)
+    lookup = [where[scenepix.reduce_mask(m)][1] * cols + where[scenepix.reduce_mask(m)][0]
+              for m in range(256)]
+    result["tiles"] = {str(m): {"column": c, "row": r, "index": r * cols + c}
+                       for m, (c, r) in where.items()}
+    result["lookup"] = lookup
+    result["columns"] = cols
+    result["bits"] = "N=1 NE=2 E=4 SE=8 S=16 SW=32 W=64 NW=128 (set = same terrain)"
+    return result
+
+
+def _prop(spec: Any, key: str, pal: list[tuple[int, int, int]], ink: tuple[int, int, int]
+          ) -> scenepix.Prop:
+    spec = _only_keys(spec, _PROP_KEYS, f"prop {key!r}")
+    for need in ("svg", "width", "height", "foot"):
+        if need not in spec:
+            raise ValidationFailed(f"prop {key!r} needs {need!r}")
+    w, h = int(_number(spec, "width", 0, 4, 128)), int(_number(spec, "height", 0, 4, 128))
+    fx, fy = _pair(spec["foot"], "foot")
+    if not (0 <= fx < w and 0 <= fy < h):
+        raise ValidationFailed(f"prop {key!r}: foot {[fx, fy]} is outside its {w} x {h} sprite")
+    art = vectorpix.pixelize_svg(str(spec["svg"]), w, h, palette=pal, outline="outer", ink=ink,
+                                 outline_strength=0.75, detail=0.3, colors=len(pal))
+    pixels = np.zeros((h, w, 4), np.uint8)
+    for (x, y), c in art.flatten().items():
+        pixels[y, x] = (*c, 255)
+    return scenepix.Prop(scenepix.snap_to_palette(pixels, pal), (fx, fy))
+
+
+@mcp.tool()
+def compose_scene(
+    output: str,
+    rows: list[str],
+    palette: list[str],
+    base: dict[str, Any],
+    terrains: dict[str, dict[str, Any]] | None = None,
+    props: dict[str, dict[str, Any]] | None = None,
+    decor: list[dict[str, Any]] | None = None,
+    order: str = "",
+    tile_size: int = 16,
+    prop_shadow: str | None = None,
+    ink: str = "#1d1530",
+    overwrite: bool = False,
+) -> dict[str, Any]:
+    """Compose a top-down scene from a text map into a two-layer .aseprite on a closed palette.
+
+    `rows` is the map, one string per row, one character per cell: '.' is the base ground,
+    a character listed in `terrains` is that terrain (drawn over the base, edges and corners
+    handled for you, in the order given by `order`, later on top), a character listed in
+    `props` is a sprite standing on that cell. `decor` scatters props (flowers, tufts, small
+    rocks) over a terrain at a density, placed by a fixed hash so the scene is deterministic.
+
+    Layers: `ground` (terrain plus prop shadows) and `props` (every sprite, y-sorted so lower
+    ones overlap higher ones). Every pixel is snapped to `palette`, so the scene uses exactly
+    that closed colour set.
+
+    Terrain objects use the keys of `autotile_blob47`. A prop is {svg, width, height, foot}:
+    an SVG drawn for that size (see `svg_to_pixel_art` for how to draw), reduced here with the
+    scene palette; `foot` is the [x, y] pixel of the sprite that sits on the middle of the
+    bottom edge of its cell. Decor is {prop, on, density 0-1, seed}; `on` is a terrain
+    character, or null for the base ground.
+
+    Args:
+        output: Destination .aseprite (no-clobber unless overwrite).
+        rows: The map; every row the same length. Up to 9216 cells and 1,048,576 pixels.
+        palette: The closed palette, "#RRGGBB" strings (up to 64).
+        base: Terrain object for the ground that fills the whole map.
+        terrains: {character: terrain object}, up to 8.
+        props: {character: prop object}, up to 24.
+        decor: List of decor objects, up to 16.
+        order: Terrain characters from bottom to top; default is the order of `terrains`.
+        tile_size: Cell edge in pixels, 4 to 64 (default 16).
+        prop_shadow: Colour of a small flat shadow under every prop, or null for none.
+        ink: Keyline colour for the props.
+        overwrite: Replace `output` if it exists.
+    """
+    size = int(tile_size)
+    terrains = terrains or {}
+    props = props or {}
+    decor = decor or []
+    if len(terrains) > _MAX_TERRAINS or len(props) > _MAX_PROPS or len(decor) > _MAX_DECOR:
+        raise ValidationFailed(f"at most {_MAX_TERRAINS} terrains, {_MAX_PROPS} props, "
+                               f"{_MAX_DECOR} decor entries")
+    for key in (*terrains, *props):
+        if len(key) != 1 or key == ".":
+            raise ValidationFailed(f"map keys are single characters other than '.', got {key!r}")
+    clash = set(terrains) & set(props)
+    if clash:
+        raise ValidationFailed(f"{sorted(clash)} are listed as both terrain and prop")
+    if not isinstance(rows, list) or not all(isinstance(r, str) for r in rows):
+        raise ValidationFailed("rows must be a list of strings")
+    dst = ensure_output_path(output, overwrite=overwrite)
+    pal = _palette(palette)
+    ink_rgb = vectorpix.parse_hex(ink)
+    base_t = _terrain(base, size, "base")
+    terr = {k: _terrain(v, size, f"terrain {k!r}") for k, v in terrains.items()}
+    sprites = {k: _prop(v, k, pal, ink_rgb) for k, v in props.items()}
+    decors = []
+    for d in decor:
+        d = _only_keys(d, _DECOR_KEYS, "decor")
+        decors.append(scenepix.Decor(str(d.get("prop", "")), d.get("on"),
+                                     _number(d, "density", 0.1, 0, 1),
+                                     int(_number(d, "seed", 0, 0, 1_000_000))))
+    shadow = vectorpix.parse_hex(prop_shadow) if prop_shadow else None
+    ground, standing = scenepix.compose_scene(rows, size, base_t, terr, sprites, order,
+                                              shadow, decors)
+    ground = scenepix.snap_to_palette(ground, pal)
+    standing = scenepix.snap_to_palette(standing, pal)
+    art = _art({"ground": ground, "props": standing},
+               {"cells": [len(rows[0]), len(rows)], "tile_size": size,
+                "terrains": sorted(terrains), "props": sorted(props), "decor": len(decors)})
+    result = _write(art, dst)
+    result["palette_closed"] = set(result["palette"]) <= {_hex(c) for c in pal}
+    return result
+
+
+@mcp.tool()
+def make_ui_panel(
+    output: str,
+    width: int,
+    height: int,
+    colors: dict[str, str],
+    radius: int = 2,
+    studs: bool = False,
+    slots: dict[str, Any] | None = None,
+    overwrite: bool = False,
+) -> dict[str, Any]:
+    """Draw a framed UI panel (inventory window, dialogue box) that stretches as a 9-slice.
+
+    The panel has an ink outline, a border band, a light edge on the top and left and a shade
+    edge on the bottom and right, and a flat fill. Optionally an inventory grid of recessed
+    slots is drawn inside. The result reports `nine_slice`: the margin in pixels to cut from
+    every side so the corners and edges survive stretching.
+
+    Args:
+        output: Destination .aseprite (no-clobber unless overwrite).
+        width: Panel width, 12 to 256.
+        height: Panel height, 12 to 256.
+        colors: {fill, border, light, shade, ink} as "#RRGGBB" (stud optional).
+        radius: Corner radius in pixels, 0 to 6.
+        studs: Draw a corner stud on each corner.
+        slots: Optional {columns, rows, size, gap, left, top, fill, border, shade}.
+        overwrite: Replace `output` if it exists.
+    """
+    w, h, r = int(width), int(height), int(radius)
+    if not (12 <= w <= 256 and 12 <= h <= 256 and 0 <= r <= 6):
+        raise ValidationFailed("width and height must be 12..256 and radius 0..6")
+    colors = _only_keys(colors, _PANEL_KEYS, "colors")
+    for need in ("fill", "border", "light", "shade", "ink"):
+        if need not in colors:
+            raise ValidationFailed(f"colors needs {need!r}")
+    c = {k: vectorpix.parse_hex(str(v)) for k, v in colors.items()}
+    dst = ensure_output_path(output, overwrite=overwrite)
+    panel = scenepix.ui_panel(w, h, fill=c["fill"], border=c["border"], light=c["light"],
+                              shade=c["shade"], ink=c["ink"], radius=r, studs=bool(studs),
+                              stud=c.get("stud"))
+    if slots:
+        s = _only_keys(slots, _SLOT_KEYS, "slots")
+        panel = scenepix.ui_slots(
+            panel, int(_number(s, "columns", 3, 1, 32)), int(_number(s, "rows", 2, 1, 32)),
+            int(_number(s, "size", 18, 6, 64)), int(_number(s, "gap", 2, 0, 16)),
+            int(_number(s, "left", 6, 0, 256)), int(_number(s, "top", 6, 0, 256)),
+            fill=vectorpix.parse_hex(str(s.get("fill", colors["shade"]))),
+            border=vectorpix.parse_hex(str(s.get("border", colors["ink"]))),
+            shade=vectorpix.parse_hex(str(s.get("shade", colors["ink"]))))
+    art = _art({"panel": panel}, {"panel": [w, h]})
+    result = _write(art, dst)
+    result["nine_slice"] = {"margin": r + 3, "note": "cut this many pixels from each side"}
+    result["status"] = _STATUS
+    return result

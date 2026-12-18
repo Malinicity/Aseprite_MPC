@@ -29,6 +29,7 @@ from .tools import (
     palette,
     pgf_master,
     reference,
+    scene_art,
     selection,
     shading,
     slices,

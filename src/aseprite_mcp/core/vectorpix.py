@@ -364,6 +364,121 @@ def _outline(art: PixelArt, ink: tuple[int, int, int], strength: float) -> int:
     return clipped
 
 
+LIGHTS = {"top-left": (-1, -1), "top": (0, -1), "top-right": (1, -1), "left": (-1, 0),
+          "right": (1, 0)}
+_WARM = np.array([0.0, 0.006, 0.02])   # Oklab direction of a warm light (towards yellow)
+_COOL = np.array([0.0, -0.012, -0.03])  # ... and of a cool shadow (towards blue / violet)
+_SHADE_MIN_AREA = 40
+_SHADE_MIN_LIGHTNESS = 0.30  # keylines and other near-black colours are not shaded
+
+
+def _components(grid: np.ndarray) -> list[tuple[int, np.ndarray]]:
+    """4-connected regions of equal value (>= 0): a list of (value, (n, 2) array of y, x)."""
+    h, w = grid.shape
+    seen = np.zeros((h, w), bool)
+    out: list[tuple[int, np.ndarray]] = []
+    for y0 in range(h):
+        for x0 in range(w):
+            if seen[y0, x0] or grid[y0, x0] < 0:
+                continue
+            value = grid[y0, x0]
+            stack = [(y0, x0)]
+            seen[y0, x0] = True
+            cells = []
+            while stack:
+                y, x = stack.pop()
+                cells.append((y, x))
+                for ny, nx in ((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)):
+                    if 0 <= ny < h and 0 <= nx < w and not seen[ny, nx] and grid[ny, nx] == value:
+                        seen[ny, nx] = True
+                        stack.append((ny, nx))
+            out.append((int(value), np.array(cells)))
+    return out
+
+
+def _shade_pair(colour: tuple[int, int, int], strength: float
+                ) -> tuple[tuple[int, int, int], tuple[int, int, int]]:
+    """(shadow, light) of a colour: the shadow darker and pushed towards blue-violet, the light
+    brighter and pushed towards yellow; a hue shift, not just a lightness change."""
+    lab = srgb_to_oklab(np.array([colour], dtype=np.uint8))[0]
+    chroma = max(float(np.hypot(lab[1], lab[2])), 0.04)
+    dark = lab + np.array([-0.10 * strength, 0, 0]) + _COOL * strength * (1.0 + chroma * 2.0)
+    dark[0] = max(dark[0], 0.12)
+    lite = lab + np.array([0.06 * strength, 0, 0]) + _WARM * strength * (1.0 + chroma * 2.0)
+    lite[0] = min(lite[0], 0.97)
+    out = oklab_to_srgb(np.array([dark, lite]))
+    return (int(out[0][0]), int(out[0][1]), int(out[0][2])), (int(out[1][0]), int(out[1][1]),
+                                                              int(out[1][2]))
+
+
+def _nearest(colour: tuple[int, int, int], palette: list[tuple[int, int, int]]
+             ) -> tuple[int, int, int]:
+    lab = srgb_to_oklab(np.array([colour], dtype=np.uint8))[0]
+    pal = srgb_to_oklab(np.array(palette, dtype=np.uint8))
+    return palette[int(((pal - lab) ** 2).sum(-1).argmin())]
+
+
+def _cel_shade(art: PixelArt, strength: float, light: str,
+               locked: list[tuple[int, int, int]] | None) -> int:
+    """Two extra tones per flat region: a shadow band on the side away from the light and a
+    highlight band on the side facing it, both hue-shifted. Works on the visible picture so a
+    part hidden under another is not shaded. Thin parts (no room for both bands) and
+    near-black colours are left alone. Returns how many pixels changed."""
+    if strength <= 0:
+        return 0
+    if light not in LIGHTS:
+        raise ValidationFailed(f"light must be one of {sorted(LIGHTS)}")
+    dx, dy = LIGHTS[light]
+    owner: dict[tuple[int, int], str] = {}
+    for name, pixels in art.layers.items():
+        for key in pixels:
+            owner[key] = name
+    top = art.flatten()
+    if not top:
+        return 0
+    colours = sorted(set(top.values()))
+    code = {c: i for i, c in enumerate(colours)}
+    grid = np.full((art.height, art.width), -1, np.int32)
+    for (x, y), c in top.items():
+        grid[y, x] = code[c]
+    pair: dict[tuple[int, int, int], tuple[tuple[int, int, int], tuple[int, int, int]]] = {}
+    changed = 0
+    for value, cells in _components(grid):
+        if len(cells) < _SHADE_MIN_AREA:
+            continue
+        colour = colours[value]
+        if srgb_to_oklab(np.array([colour], dtype=np.uint8))[0][0] < _SHADE_MIN_LIGHTNESS:
+            continue
+        ys, xs = cells[:, 0], cells[:, 1]
+        member = np.zeros_like(grid, bool)
+        member[ys, xs] = True
+        thick = min(int(ys.max() - ys.min()) + 1, int(xs.max() - xs.min()) + 1)
+        band = 1 if thick < 10 else 2
+
+        def inside(py: int, px: int, member: np.ndarray = member) -> bool:
+            return 0 <= py < art.height and 0 <= px < art.width and bool(member[py, px])
+
+        if colour not in pair:
+            shadow, lite = _shade_pair(colour, strength)
+            if locked:
+                shadow, lite = _nearest(shadow, locked), _nearest(lite, locked)
+            pair[colour] = (shadow, lite)
+        shadow, lite = pair[colour]
+        for y, x in cells:
+            facing = not inside(y + dy, x + dx)        # the edge turned to the light
+            away = not all(inside(y - dy * k, x - dx * k) for k in range(1, band + 1))
+            if facing and not away:
+                new = lite
+            elif away and not facing:
+                new = shadow
+            else:
+                continue
+            if new != colour:
+                art.layers[owner[(int(x), int(y))]][(int(x), int(y))] = new
+                changed += 1
+    return changed
+
+
 def pixelize(
     layer_images: list[tuple[str, np.ndarray]],
     composite: np.ndarray,
@@ -381,12 +496,16 @@ def pixelize(
     cleanup: bool = True,
     alpha_cut: float = 0.5,
     seed: int = 0,
+    shade: float = 0.0,
+    light: str = "top-left",
 ) -> PixelArt:
     """Pixelize layer renders (each (H, W, 4) with H = content_h * supersample)."""
     if outline not in ("outer", "none"):
         raise ValidationFailed("outline must be 'outer' or 'none'")
     if not 0.0 <= outline_strength <= 1.0 or not 0.0 <= detail <= 1.0:
         raise ValidationFailed("outline_strength and detail must be between 0 and 1")
+    if not 0.0 <= shade <= 1.0:
+        raise ValidationFailed("shade must be between 0 and 1")
     cent = build_palette(composite, colors, palette, seed)
     art = PixelArt(width, height)
     partial_total = removed_total = 0
@@ -404,6 +523,7 @@ def pixelize(
             r, g, b = rgb[idx[y, x]]
             pixels[(int(x) + margin, int(y) + margin)] = (int(r), int(g), int(b))
         art.layers[name] = pixels
+    shaded = _cel_shade(art, shade, light, palette)
     clipped = _outline(art, ink, outline_strength) if outline == "outer" else 0
     used = {c for px in art.layers.values() for c in px.values()}
     art.palette = sorted(used, key=lambda c: (sum(c), c))
@@ -419,7 +539,7 @@ def pixelize(
     art.stats = {"colors_used": len(art.palette), "palette_entries": len(cent),
                  "pixels": count, "isolated_pixels_absorbed": removed_total,
                  "partial_blocks_dropped": partial_total, "outline_clipped": clipped,
-                 "warnings": warnings}
+                 "shaded_pixels": shaded, "warnings": warnings}
     return art
 
 

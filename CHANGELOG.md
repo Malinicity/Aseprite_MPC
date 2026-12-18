@@ -8,6 +8,14 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- **Terrain autotiles, scene composer and UI panels** (189 tools): `autotile_blob47` draws the
+  47-tile blob set of a terrain (texture, rim, lip, cast shadow, rounded or bushy corners) with
+  a neighbour-mask lookup; `compose_scene` builds a top-down scene from a text map, terrain
+  definitions, SVG props and scattered decor on a closed palette (`ground` and `props`
+  layers); `make_ui_panel` draws a 9-slice framed panel with an optional slot grid.
+  `svg_to_pixel_art` and `image_to_pixel_art` gain `shade` and `light`: an optional
+  hue-shifted shadow and highlight band per flat region (off by default).
+
 - **Vector and image to pixel art** (186 tools): `svg_to_pixel_art` reduces an SVG drawing to a
   layered `.aseprite` on a fixed grid (one shared or locked palette, a per-pixel vote that
   keeps thin dark lines and small glints, isolated near-duplicate pixels absorbed, a tinted

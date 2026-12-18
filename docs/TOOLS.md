@@ -1,6 +1,6 @@
 # Aseprite MCP Tool Reference
 
-Auto-generated from the live tool registry by `scripts/gen_tool_docs.py`. **186 tools.**
+Auto-generated from the live tool registry by `scripts/gen_tool_docs.py`. **189 tools.**
 
 Colours accept `#RRGGBB`, `#RRGGBBAA`, `r,g,b`, `r,g,b,a`, `index:N`, or a name (black, white, red, green, blue, yellow, cyan, magenta, transparent, …). Frames are 1-based; palette indices are 0-based. Relative paths resolve inside the workspace.
 
@@ -34,6 +34,7 @@ Colours accept `#RRGGBB`, `#RRGGBBAA`, `r,g,b`, `r,g,b,a`, `index:N`, or a name 
 - [PGF procedural worlds, characters, NPCs, monsters & SFX](#pgf-procedural-worlds-characters-npcs-monsters--sfx) (9)
 - [MasterSkill v4.0 guidance & manifest QA](#masterskill-v40-guidance--manifest-qa) (2)
 - [Vector / image to pixel art (draw in SVG, get layered pixel art)](#vector--image-to-pixel-art-draw-in-svg-get-layered-pixel-art) (3)
+- [Terrain autotiles, scene composer and UI panels (closed palette)](#terrain-autotiles-scene-composer-and-ui-panels-closed-palette) (3)
 - [Style profiles (SNES classic, SNES premium, HD-2D) and validation](#style-profiles-snes-classic-snes-premium-hd-2d-and-validation) (2)
 - [Aseprite official API, CLI batch & native commands](#aseprite-official-api-cli-batch--native-commands) (4)
 - [GUI companion mode](#gui-companion-mode) (2)
@@ -5050,6 +5051,8 @@ Args:
     detail: 0 to 1; how strongly a small, different colour beats the block's majority.
     cleanup: Absorb isolated near-duplicate pixels (default True).
     seed: Palette derivation seed.
+    shade: 0 to 1 (default 0 = off); see `svg_to_pixel_art`.
+    light: top-left (default), top, top-right, left or right.
     overwrite: Replace `output` if it exists.
 
 | Parameter | Type | Required | Default |
@@ -5068,6 +5071,8 @@ Args:
 | `detail` | number | no | 0.4 |
 | `cleanup` | boolean | no | True |
 | `seed` | integer | no | 0 |
+| `shade` | number | no | 0.0 |
+| `light` | string | no | top-left |
 | `overwrite` | boolean | no | False |
 
 
@@ -5119,6 +5124,12 @@ Args:
         0 is plain majority vote (default 0.4).
     cleanup: Absorb isolated near-duplicate pixels (default True).
     seed: Palette derivation seed; the same drawing and seed give the same pixels.
+    shade: 0 to 1 (default 0 = off). Adds a hue-shifted shadow band on the side of each
+        flat region away from `light` and a highlight band on the side facing it. A modest
+        volume pass for flat drawings; it roughly doubles the colour count and softens
+        small faces, so draw your own shade shapes where it matters. With a locked
+        `palette` the bands snap to colours that palette has.
+    light: Where the light comes from: top-left (default), top, top-right, left, right.
     overwrite: Replace `output` if it exists.
 
 | Parameter | Type | Required | Default |
@@ -5136,6 +5147,134 @@ Args:
 | `detail` | number | no | 0.4 |
 | `cleanup` | boolean | no | True |
 | `seed` | integer | no | 0 |
+| `shade` | number | no | 0.0 |
+| `light` | string | no | top-left |
+| `overwrite` | boolean | no | False |
+
+
+## Terrain autotiles, scene composer and UI panels (closed palette)
+
+### `autotile_blob47`
+
+Build the 47-tile "blob" autotile set of one terrain as a tile atlas (.aseprite).
+
+A terrain (path, grass, water, snow) that meets other ground needs a tile for each way
+its neighbours can sit around it: 47 distinct cases once corner neighbours that do not
+matter are folded away. This draws all 47 from a terrain description: a texture, an
+edge made of rim colours (outline outside, lip inside), a shadow cast on what lies beneath,
+and rounded or bushy corners. The tiles continue each other's pattern, so a map made from
+them has no seams.
+
+The result gives, per tile, its column, row and index (row * columns + column) and a
+256-entry `lookup` from the raw 8-bit neighbour mask to a tile index, ready to use from a
+map: the bits are N=1, NE=2, E=4, SE=8, S=16, SW=32, W=64, NW=128, set when that
+neighbour is the same terrain (the map edge counts as the same terrain).
+
+Terrain keys:
+  base (colour, required) and marks [{color, shape, count}] describe the texture; shapes:
+  dot, dash, blade, tuft, stroke, pebble. texture_size (default tile_size), seed.
+  rim: up to 3 colours, outside in. lip: light colour on the edge facing lip_dir
+  (default [-1, -1], light from the top-left). shadow, shadow_width, shadow_dir ([0, 1] =
+  falls down). inset: how far the edge sits inside the cell (keep it at least
+  shadow_width + 1). rounding: corner radius in pixels. fringe 0 to 3 makes a bushy,
+  bumpy edge (fringe_seed varies it).
+
+Args:
+    output: Destination .aseprite (no-clobber unless overwrite).
+    terrain: The terrain description above.
+    palette: Optional closed palette ("#RRGGBB" strings, up to 64): every pixel snaps to it.
+    tile_size: Tile edge in pixels, 4 to 64 (default 16).
+    columns: Tiles per atlas row, 1 to 47 (default 8).
+    overwrite: Replace `output` if it exists.
+
+| Parameter | Type | Required | Default |
+| --- | --- | --- | --- |
+| `output` | string | yes |  |
+| `terrain` | object | yes |  |
+| `palette` | array<string> | no | _none_ |
+| `tile_size` | integer | no | 16 |
+| `columns` | integer | no | 8 |
+| `overwrite` | boolean | no | False |
+
+
+### `compose_scene`
+
+Compose a top-down scene from a text map into a two-layer .aseprite on a closed palette.
+
+`rows` is the map, one string per row, one character per cell: '.' is the base ground,
+a character listed in `terrains` is that terrain (drawn over the base, edges and corners
+handled for you, in the order given by `order`, later on top), a character listed in
+`props` is a sprite standing on that cell. `decor` scatters props (flowers, tufts, small
+rocks) over a terrain at a density, placed by a fixed hash so the scene is deterministic.
+
+Layers: `ground` (terrain plus prop shadows) and `props` (every sprite, y-sorted so lower
+ones overlap higher ones). Every pixel is snapped to `palette`, so the scene uses exactly
+that closed colour set.
+
+Terrain objects use the keys of `autotile_blob47`. A prop is {svg, width, height, foot}:
+an SVG drawn for that size (see `svg_to_pixel_art` for how to draw), reduced here with the
+scene palette; `foot` is the [x, y] pixel of the sprite that sits on the middle of the
+bottom edge of its cell. Decor is {prop, on, density 0-1, seed}; `on` is a terrain
+character, or null for the base ground.
+
+Args:
+    output: Destination .aseprite (no-clobber unless overwrite).
+    rows: The map; every row the same length. Up to 9216 cells and 1,048,576 pixels.
+    palette: The closed palette, "#RRGGBB" strings (up to 64).
+    base: Terrain object for the ground that fills the whole map.
+    terrains: {character: terrain object}, up to 8.
+    props: {character: prop object}, up to 24.
+    decor: List of decor objects, up to 16.
+    order: Terrain characters from bottom to top; default is the order of `terrains`.
+    tile_size: Cell edge in pixels, 4 to 64 (default 16).
+    prop_shadow: Colour of a small flat shadow under every prop, or null for none.
+    ink: Keyline colour for the props.
+    overwrite: Replace `output` if it exists.
+
+| Parameter | Type | Required | Default |
+| --- | --- | --- | --- |
+| `output` | string | yes |  |
+| `rows` | array<string> | yes |  |
+| `palette` | array<string> | yes |  |
+| `base` | object | yes |  |
+| `terrains` | object | no | _none_ |
+| `props` | object | no | _none_ |
+| `decor` | array<object> | no | _none_ |
+| `order` | string | no | _none_ |
+| `tile_size` | integer | no | 16 |
+| `prop_shadow` | string | no | _none_ |
+| `ink` | string | no | #1d1530 |
+| `overwrite` | boolean | no | False |
+
+
+### `make_ui_panel`
+
+Draw a framed UI panel (inventory window, dialogue box) that stretches as a 9-slice.
+
+The panel has an ink outline, a border band, a light edge on the top and left and a shade
+edge on the bottom and right, and a flat fill. Optionally an inventory grid of recessed
+slots is drawn inside. The result reports `nine_slice`: the margin in pixels to cut from
+every side so the corners and edges survive stretching.
+
+Args:
+    output: Destination .aseprite (no-clobber unless overwrite).
+    width: Panel width, 12 to 256.
+    height: Panel height, 12 to 256.
+    colors: {fill, border, light, shade, ink} as "#RRGGBB" (stud optional).
+    radius: Corner radius in pixels, 0 to 6.
+    studs: Draw a corner stud on each corner.
+    slots: Optional {columns, rows, size, gap, left, top, fill, border, shade}.
+    overwrite: Replace `output` if it exists.
+
+| Parameter | Type | Required | Default |
+| --- | --- | --- | --- |
+| `output` | string | yes |  |
+| `width` | integer | yes |  |
+| `height` | integer | yes |  |
+| `colors` | object | yes |  |
+| `radius` | integer | no | 2 |
+| `studs` | boolean | no | False |
+| `slots` | object | no | _none_ |
 | `overwrite` | boolean | no | False |
 
 
