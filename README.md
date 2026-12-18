@@ -49,7 +49,7 @@ and leave the source alone, and a handful never start Aseprite at all. See
 [what a tool call launches](docs/DEVELOPMENT.md#what-a-tool-call-launches) for which is
 which.
 
-- **189 tools** across every part of a sprite: drawing (pixel-perfect and anti-aliased),
+- **191 tools** across every part of a sprite: drawing (pixel-perfect and anti-aliased),
   custom brushes and symmetry, ramp-aware shading, selections that scope later edits,
   palettes, layers, frames, cels, animation tags, slices and 9-patch, effects, text,
   tilemaps, transforms, and export (per-layer, per-tag, sprite sheets, GIF, onion-skin,
@@ -669,7 +669,7 @@ To tell which release a running server is, ask for `health_check` and read `vers
 and reports its version as 0.9.0, which was a bug in that release. A checkout of `main` keeps
 reporting the latest release's version until the next one is cut, so quote the commit as
 well when you report a problem from `main`. The PGF, MasterSkill and native-command tools
-and `get_tileset` (19 of the 189 listed here) are not in v0.11.0.
+and `get_tileset` (19 of the 191 listed here) are not in v0.11.0.
 
 ## Configuration
 
@@ -826,7 +826,7 @@ consistent as it grows. Always present: `ok`, `schema_version`, `kind`, `created
 `selection_applied` and `linked_frames_also_changed`. Top level rather than in a `pixels`
 section of their own, because the sections above each describe the *product* while these
 are a verdict on the *call*, and because every other result in this server reports them
-there: one rule reads them across all 189 tools. They are **absent rather than zero**, so a
+there: one rule reads them across all 191 tools. They are **absent rather than zero**, so a
 key that is present at all means there is something to read, and a tool that writes no
 pixels grows no `0` that reads as a claim about pixels. `apply_operations` used to drop
 them, which let a batch report `status: applied` for an op whose every pixel an active
@@ -1183,6 +1183,8 @@ Detailed subjects are drawn as SVG shapes, where curves, overlaps and shade shap
 | Tool | Description |
 | --- | --- |
 | `svg_to_pixel_art` | Turn an SVG drawing into a layered `.aseprite` on a fixed grid (palette derived or locked, supersampled vote, despeckle, keyline; one Aseprite layer per `layer-NAME` group). |
+| `compose_sprite_parts` | Build a game sprite at its final size from hand-placed parts (character maps, polygons, strokes, dots) with light and shade planes, grain texture, coloured inner lines and an outer keyline; named parts become layers, and `animations` moves or hides them frame by frame into tagged frames. The route for monsters and characters of 20 to 96 px. |
+| `make_rpg_character` | A finished RPG character from options: race (human, elf, dwarf, orc, halfling, catfolk), gender, class, chibi or tall proportions, front/side/back view, idle and walk animation, hair, skin and clothing colors; can return its parts for editing. |
 | `image_to_pixel_art` | The same reduction for a PNG/JPG already in the workspace, fitted without distortion with a flat background made transparent. |
 | `compare_with_reference` | Show a sprite and a reference image side by side at the same displayed height, nearest-neighbour, with sizes and colour counts. Shows, does not judge. |
 
@@ -1192,7 +1194,7 @@ For top-down scenes (the ref 4 / Epic RPG style): a terrain is a texture, an edg
 | Tool | Description |
 | --- | --- |
 | `autotile_blob47` | Draw the 47-tile blob autotile atlas of one terrain, with the tile index of every neighbour mask. |
-| `compose_scene` | Compose a text-map scene (terrains with edges and corners, SVG props, decor) into a `ground` + `props` `.aseprite` on a closed palette. |
+| `compose_scene` | Compose a text-map scene (terrains with edges and corners, SVG or hand-drawn pixel-map props, decor, exact placements, UI overlays with a pixel font) into `ground`, `props` and `ui` layers of an `.aseprite` on a closed palette. |
 | `make_ui_panel` | Draw a framed panel (outline, border, bevel, optional studs and slot grid) and report its 9-slice margin. |
 
 ### Aseprite official API, CLI batch & native commands

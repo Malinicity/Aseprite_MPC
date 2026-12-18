@@ -65,3 +65,79 @@ def test_compare_with_reference_returns_both_panels() -> None:
                                           reference_box=[0, 0, 999, 999])
     with pytest.raises(ValidationFailed, match="frame 2"):
         vector_art.compare_with_reference("vec_cmp.aseprite", "vec_cmp_ref.png", frame=2)
+
+
+def test_compose_sprite_parts_writes_the_parts_as_layers() -> None:
+    parts = [
+        {"name": "legs", "x": 4, "y": 10, "rows": ["aa..aa", "aa..aa"]},
+        {"name": "body", "x": 4, "y": 4, "rows": ["aaaaaa"] * 6},
+        {"name": "eyes", "dots": [[5, 6], [8, 6]], "color": "b"},
+    ]
+    palette = {"a": "#3a8a4a", "b": "#ffd020"}
+    res = vector_art.compose_sprite_parts(parts, palette, "parts_blob.aseprite", 16, 16)
+    assert res["layers"] == ["legs", "body", "eyes"] and res["size"] == [16, 16]
+    info = get_sprite_info("parts_blob.aseprite")
+    assert [layer["name"] for layer in info["layers"]] == ["legs", "body", "eyes"]
+    export_png("parts_blob.aseprite", "parts_blob.png")
+    from aseprite_mcp.core import config
+    with Image.open(config.resolve("parts_blob.png")) as img:
+        rgba = img.convert("RGBA")
+        assert rgba.getpixel((5, 6)) == (255, 208, 32, 255)
+        assert rgba.getpixel((3, 6)) == (20, 10, 18, 255)          # the body's own line
+        assert rgba.getpixel((0, 0))[3] == 0
+    with pytest.raises(Exception, match="already exists"):
+        vector_art.compose_sprite_parts(parts, palette, "parts_blob.aseprite", 16, 16)
+
+
+def test_refused_parts_create_no_file() -> None:
+    with pytest.raises(ValidationFailed):
+        vector_art.compose_sprite_parts([{"rows": ["z"]}], {"a": "#fff000"}, "parts_bad.aseprite", 16, 16)
+    from aseprite_mcp.core import config
+    assert not config.resolve("parts_bad.aseprite").exists()
+
+
+def test_make_rpg_character_writes_a_layered_character_and_its_parts() -> None:
+    res = vector_art.make_rpg_character("kit_elf.aseprite", race="elf", gender="female",
+                                        role="ranger", include_parts=True)
+    assert res["size"] == [40, 52] and {"legs", "body", "face", "hair", "weapon"} <= set(res["layers"])
+    again = vector_art.compose_sprite_parts(res["parts"], res["parts_palette"], "kit_elf_again.aseprite",
+                                            40, 52, ink=res["ink"])
+    assert again["layers"] == res["layers"] and again["palette"] == res["palette"]
+    tall = vector_art.make_rpg_character("kit_tall.aseprite", race="orc", proportions="tall")
+    assert tall["size"] == [48, 68]
+    with pytest.raises(ValidationFailed):
+        vector_art.make_rpg_character("kit_bad.aseprite", race="dragon")
+
+
+def test_compose_sprite_parts_writes_tagged_animation_frames() -> None:
+    parts = [
+        {"name": "legs", "x": 4, "y": 10, "rows": ["aa..aa", "aa..aa"]},
+        {"name": "body", "x": 4, "y": 4, "rows": ["aaaaaa"] * 6},
+    ]
+    res = vector_art.compose_sprite_parts(
+        parts, {"a": "#3a8a4a"}, "parts_walk.aseprite", 16, 16,
+        animations={"idle": [{"duration": 200}, {"move": {"body": [0, 1]}}],
+                    "walk": [{"move": {"legs": [1, 0]}}]})
+    assert res["frames"] == 3 and res["tags"] == {"idle": [1, 2], "walk": [3, 3]}
+    info = get_sprite_info("parts_walk.aseprite")
+    assert [f["duration"] for f in info["frames"]] == [0.2, 0.12, 0.12]
+    assert [t["name"] for t in info["tags"]] == ["idle", "walk"]
+    assert [layer["name"] for layer in info["layers"]] == ["legs", "body"]
+    export_png("parts_walk.aseprite", "parts_walk_2.png", frame=2)
+    from aseprite_mcp.core import config
+    with Image.open(config.resolve("parts_walk_2.png")) as img:
+        rgba = img.convert("RGBA")
+        assert rgba.getpixel((5, 3))[3] == 0                       # the body came down one row
+        assert rgba.getpixel((5, 5)) == (58, 138, 74, 255)
+
+
+def test_make_rpg_character_animated_writes_idle_and_walk() -> None:
+    res = vector_art.make_rpg_character("kit_walk.aseprite", race="catfolk", role="ranger", view="side",
+                                        animate=True, include_parts=True)
+    assert set(res["tags"]) == {"idle", "walk"} and res["stats"]["clipped_pixels"] == 0
+    info = get_sprite_info("kit_walk.aseprite")
+    assert [t["name"] for t in info["tags"]] == ["idle", "walk"]
+    assert len(info["frames"]) == res["frames"]
+    again = vector_art.compose_sprite_parts(res["parts"], res["parts_palette"], "kit_walk_again.aseprite",
+                                            40, 52, ink=res["ink"], animations=res["animations"])
+    assert again["tags"] == res["tags"] and again["palette"] == res["palette"]

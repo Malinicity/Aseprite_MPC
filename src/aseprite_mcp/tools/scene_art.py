@@ -21,9 +21,10 @@ _MAX_TERRAINS = 8
 _MAX_PROPS = 24
 _MAX_DECOR = 16
 _MAX_MARKS = 12
-_TERRAIN_KEYS = {"base", "marks", "texture_size", "seed", "rim", "lip", "lip_dir", "shadow",
-                 "shadow_width", "shadow_dir", "inset", "rounding", "fringe", "fringe_seed"}
-_PROP_KEYS = {"svg", "width", "height", "foot"}
+_TERRAIN_KEYS = {"includes", "base", "marks", "texture_size", "seed", "rim", "lip", "lip_dir",
+                 "shadow", "shadow_width", "shadow_dir", "under", "under_width", "inset",
+                 "rounding", "fringe", "fringe_seed"}
+_PROP_KEYS = {"svg", "width", "height", "foot", "map", "legend"}
 _DECOR_KEYS = {"prop", "on", "density", "seed"}
 _PANEL_KEYS = {"fill", "border", "light", "shade", "ink", "stud"}
 _SLOT_KEYS = {"columns", "rows", "size", "gap", "left", "top", "fill", "border", "shade"}
@@ -59,6 +60,8 @@ def _only_keys(spec: Any, allowed: set[str], what: str) -> dict:
 
 def _terrain(spec: Any, tile: int, what: str) -> scenepix.Terrain:
     spec = _only_keys(spec, _TERRAIN_KEYS, what)
+    if not isinstance(spec.get("includes", ""), str):
+        raise ValidationFailed(f"{what}: includes must be a string of map characters")
     if "base" not in spec:
         raise ValidationFailed(f"{what} needs a 'base' colour")
     size = int(_number(spec, "texture_size", tile, 4, scenepix.MAX_TILE))
@@ -87,7 +90,9 @@ def _terrain(spec: Any, tile: int, what: str) -> scenepix.Terrain:
         shadow_dir=_pair(spec.get("shadow_dir", [0, 1]), "shadow_dir"),
         lip=vectorpix.parse_hex(str(spec["lip"])) if spec.get("lip") else None,
         lip_dir=_pair(spec.get("lip_dir", [-1, -1]), "lip_dir"),
-        fringe=int(_number(spec, "fringe", 0, 0, 3)),
+        under=vectorpix.parse_hex(str(spec["under"])) if spec.get("under") else None,
+        under_width=int(_number(spec, "under_width", 2, 1, 4)),
+        fringe=int(_number(spec, "fringe", 0, 0, 4)),
         fringe_seed=int(_number(spec, "fringe_seed", 0, 0, 1_000_000)),
     )
 
@@ -146,7 +151,11 @@ def autotile_blob47(
       (default [-1, -1], light from the top-left). shadow, shadow_width, shadow_dir ([0, 1] =
       falls down). inset: how far the edge sits inside the cell (keep it at least
       shadow_width + 1). rounding: corner radius in pixels. fringe 0 to 3 makes a bushy,
-      bumpy edge (fringe_seed varies it).
+      bumpy edge, up to 4 (fringe_seed varies it). under: a darker colour for the band of
+      `under_width` pixels (default 2) on the side away from the light, which gives a raised
+      terrain a body. includes: a string of other map characters whose
+      cells this terrain also covers (grass that continues under a pond, so the pond does
+      not leave a hole in it); used by `compose_scene`.
 
     Args:
         output: Destination .aseprite (no-clobber unless overwrite).
@@ -179,6 +188,21 @@ def autotile_blob47(
 def _prop(spec: Any, key: str, pal: list[tuple[int, int, int]], ink: tuple[int, int, int]
           ) -> scenepix.Prop:
     spec = _only_keys(spec, _PROP_KEYS, f"prop {key!r}")
+    if "map" in spec:
+        if "svg" in spec:
+            raise ValidationFailed(f"prop {key!r}: give either 'svg' or 'map', not both")
+        rows, legend = spec["map"], spec.get("legend")
+        if not isinstance(rows, list) or not all(isinstance(r, str) for r in rows):
+            raise ValidationFailed(f"prop {key!r}: map must be a list of strings")
+        if not isinstance(legend, dict) or not legend or "foot" not in spec:
+            raise ValidationFailed(f"prop {key!r}: a pixel map needs 'legend' and 'foot'")
+        if any(len(k) != 1 or k in ". " for k in legend):
+            raise ValidationFailed(f"prop {key!r}: legend keys are single characters other "
+                                   "than '.' and space")
+        pixels = scenepix.prop_from_map(
+            rows, {k: vectorpix.parse_hex(str(v)) for k, v in legend.items()},
+            _pair(spec["foot"], "foot"))
+        return scenepix.Prop(scenepix.snap_to_palette(pixels.pixels, pal), pixels.foot)
     for need in ("svg", "width", "height", "foot"):
         if need not in spec:
             raise ValidationFailed(f"prop {key!r} needs {need!r}")
@@ -194,6 +218,64 @@ def _prop(spec: Any, key: str, pal: list[tuple[int, int, int]], ink: tuple[int, 
     return scenepix.Prop(scenepix.snap_to_palette(pixels, pal), (fx, fy))
 
 
+_MAX_OVERLAYS = 64
+_OVERLAY_TYPES = {"panel", "slots", "text", "sprite"}
+
+
+def _rgb(spec: dict, key: str, default: str | None = None) -> tuple[int, int, int]:
+    value = spec.get(key, default)
+    if value is None:
+        raise ValidationFailed(f"overlay needs {key!r}")
+    return vectorpix.parse_hex(str(value))
+
+
+def _overlay(canvas: np.ndarray, spec: Any, pal: list[tuple[int, int, int]]) -> None:
+    """Draw one UI overlay onto the transparent `ui` canvas."""
+    if not isinstance(spec, dict) or spec.get("type") not in _OVERLAY_TYPES:
+        raise ValidationFailed(f"an overlay is an object with a 'type' of {sorted(_OVERLAY_TYPES)}")
+    kind = spec["type"]
+    x, y = int(_number(spec, "x", 0, -256, 4096)), int(_number(spec, "y", 0, -256, 4096))
+    if kind == "panel":
+        _only_keys(spec, {"type", "x", "y", "width", "height", "colors", "radius", "studs"},
+                   "panel overlay")
+        c = _only_keys(spec.get("colors"), _PANEL_KEYS, "panel colors")
+        for need in ("fill", "border", "light", "shade", "ink"):
+            if need not in c:
+                raise ValidationFailed(f"panel colors needs {need!r}")
+        w, h = int(_number(spec, "width", 0, 12, 512)), int(_number(spec, "height", 0, 12, 512))
+        panel = scenepix.ui_panel(
+            w, h, fill=_rgb(c, "fill"), border=_rgb(c, "border"), light=_rgb(c, "light"),
+            shade=_rgb(c, "shade"), ink=_rgb(c, "ink"),
+            radius=int(_number(spec, "radius", 2, 0, 6)), studs=bool(spec.get("studs", False)),
+            stud=_rgb(c, "stud") if "stud" in c else None)
+        scenepix.blit(canvas, panel, x, y)
+    elif kind == "slots":
+        _only_keys(spec, {"type", "x", "y", "columns", "rows", "size", "gap", "fill", "border",
+                          "shade"}, "slots overlay")
+        canvas[:] = scenepix.ui_slots(
+            canvas, int(_number(spec, "columns", 3, 1, 32)), int(_number(spec, "rows", 1, 1, 32)),
+            int(_number(spec, "size", 18, 6, 64)), int(_number(spec, "gap", 2, 0, 16)), x, y,
+            fill=_rgb(spec, "fill"),
+            border=_rgb(spec, "border") if spec.get("border") else None,
+            shade=_rgb(spec, "shade"))
+    elif kind == "text":
+        _only_keys(spec, {"type", "x", "y", "text", "color", "shadow"}, "text overlay")
+        text = str(spec.get("text", ""))
+        if not text or len(text) > 64:
+            raise ValidationFailed("text must be 1 to 64 characters")
+        scenepix.draw_text(canvas, x, y, text, _rgb(spec, "color"),
+                           _rgb(spec, "shadow") if spec.get("shadow") else None)
+    else:
+        _only_keys(spec, {"type", "x", "y", "map", "legend"}, "sprite overlay")
+        rows, legend = spec.get("map"), spec.get("legend")
+        if not isinstance(rows, list) or not isinstance(legend, dict) or not legend:
+            raise ValidationFailed("a sprite overlay needs 'map' (list of strings) and 'legend'")
+        sprite = scenepix.prop_from_map(
+            [str(r) for r in rows], {str(k): vectorpix.parse_hex(str(v)) for k, v in legend.items()},
+            (0, 0))
+        scenepix.blit(canvas, sprite.pixels, x, y)
+
+
 @mcp.tool()
 def compose_scene(
     output: str,
@@ -203,6 +285,8 @@ def compose_scene(
     terrains: dict[str, dict[str, Any]] | None = None,
     props: dict[str, dict[str, Any]] | None = None,
     decor: list[dict[str, Any]] | None = None,
+    placements: list[dict[str, Any]] | None = None,
+    overlays: list[dict[str, Any]] | None = None,
     order: str = "",
     tile_size: int = 16,
     prop_shadow: str | None = None,
@@ -221,10 +305,19 @@ def compose_scene(
     ones overlap higher ones). Every pixel is snapped to `palette`, so the scene uses exactly
     that closed colour set.
 
-    Terrain objects use the keys of `autotile_blob47`. A prop is {svg, width, height, foot}:
-    an SVG drawn for that size (see `svg_to_pixel_art` for how to draw), reduced here with the
-    scene palette; `foot` is the [x, y] pixel of the sprite that sits on the middle of the
-    bottom edge of its cell. Decor is {prop, on, density 0-1, seed}; `on` is a terrain
+    Terrain objects use the keys of `autotile_blob47`. A prop is either
+    {svg, width, height, foot}: an SVG drawn for that size (see `svg_to_pixel_art` for how to
+    draw), reduced here with the scene palette; or {map, legend, foot}: a pixel map, one
+    character per pixel ('.' transparent, every other character a key of `legend` giving
+    "#RRGGBB"), the hand-placed route for small props and characters. `foot` is the [x, y]
+    pixel of the sprite that sits on the middle of the bottom edge of its cell.
+
+    `placements` puts a prop at an exact pixel, whatever the terrain under it: {prop, x, y}
+    where (x, y) is where the sprite's `foot` lands on the canvas; a prop is then listed in
+    `props` under any unused character. Use it for anything that must not sit on a cell grid
+    (trees across terrain edges, characters, a prop on grass when the base is dirt).
+
+    Decor is {prop, on, density 0-1, seed}; `on` is a terrain
     character, or null for the base ground.
 
     Args:
@@ -235,6 +328,13 @@ def compose_scene(
         terrains: {character: terrain object}, up to 8.
         props: {character: prop object}, up to 24.
         decor: List of decor objects, up to 16.
+        placements: List of {prop, x, y} objects, up to 200.
+        overlays: UI drawn on a third layer `ui`, in order, up to 64: {type: "panel", x, y,
+            width, height, colors: {fill, border, light, shade, ink[, stud]}, radius, studs};
+            {type: "slots", x, y, columns, rows, size, gap, fill, shade[, border]} (flat tiles
+            with a darker lower edge, or recessed boxes when `border` is given); {type:
+            "text", x, y, text, color[, shadow]} in a 4 x 5 pixel font (A-Z 0-9 - : . / + !);
+            {type: "sprite", x, y, map, legend} a hand-drawn pixel map (icon, portrait).
         order: Terrain characters from bottom to top; default is the order of `terrains`.
         tile_size: Cell edge in pixels, 4 to 64 (default 16).
         prop_shadow: Colour of a small flat shadow under every prop, or null for none.
@@ -269,11 +369,28 @@ def compose_scene(
                                      _number(d, "density", 0.1, 0, 1),
                                      int(_number(d, "seed", 0, 0, 1_000_000))))
     shadow = vectorpix.parse_hex(prop_shadow) if prop_shadow else None
+    if len(placements or []) > 200:
+        raise ValidationFailed("at most 200 placements")
+    pins = []
+    for pl in placements or []:
+        pl = _only_keys(pl, {"prop", "x", "y"}, "placement")
+        pins.append((str(pl.get("prop", "")), int(_number(pl, "x", 0, -256, 4096)),
+                     int(_number(pl, "y", 0, -256, 4096))))
+    includes = {k: str(v.get("includes", "")) for k, v in terrains.items()
+                if v.get("includes")}
     ground, standing = scenepix.compose_scene(rows, size, base_t, terr, sprites, order,
-                                              shadow, decors)
+                                              shadow, decors, pins, includes)
     ground = scenepix.snap_to_palette(ground, pal)
     standing = scenepix.snap_to_palette(standing, pal)
-    art = _art({"ground": ground, "props": standing},
+    layers = {"ground": ground, "props": standing}
+    if overlays:
+        if len(overlays) > _MAX_OVERLAYS:
+            raise ValidationFailed(f"at most {_MAX_OVERLAYS} overlays")
+        ui = np.zeros_like(ground)
+        for spec in overlays:
+            _overlay(ui, spec, pal)
+        layers["ui"] = scenepix.snap_to_palette(ui, pal)
+    art = _art(layers,
                {"cells": [len(rows[0]), len(rows)], "tile_size": size,
                 "terrains": sorted(terrains), "props": sorted(props), "decor": len(decors)})
     result = _write(art, dst)

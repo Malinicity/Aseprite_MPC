@@ -127,7 +127,9 @@ class Terrain:
     shadow_dir: tuple[int, int] = (0, 1)             # which way the shadow falls (dx, dy)
     lip: tuple[int, int, int] | None = None          # light edge just inside the rim, lit side
     lip_dir: tuple[int, int] = (-1, -1)              # direction the light comes from (dx, dy)
-    fringe: int = 0                                  # 0 = smooth edge; 1-2 = bushy, bumpy edge
+    under: tuple[int, int, int] | None = None        # darker band on the side away from the light
+    under_width: int = 2
+    fringe: int = 0                                  # 0 = smooth edge; 1-4 = bushy, bumpy edge
     fringe_seed: int = 0
 
 
@@ -157,8 +159,8 @@ def _bumpy(shape: np.ndarray, size: int, seed: int, origin: tuple[int, int]) -> 
     hv = _hash(yy + origin[0], xx + origin[1], seed) % np.uint64(97)
     edge_in = shape & ~erode(shape, 1)
     edge_out = dilate(shape, 1) & ~shape
-    grow = dilate(edge_out & (hv < np.uint64(9)), size - 0.4) & ~shape
-    cut = dilate(edge_in & (hv > np.uint64(90)), max(size - 1, 0.5))
+    grow = dilate(edge_out & (hv < np.uint64(8 + 3 * size)), size - 0.4) & ~shape
+    cut = dilate(edge_in & (hv > np.uint64(96 - 2 * size)), max(size - 1, 0.5))
     return (shape | grow) & ~(cut & ~erode(shape, size + 1))
 
 
@@ -186,6 +188,13 @@ def draw_terrain(occupied: np.ndarray, terrain: Terrain, origin: tuple[int, int]
         ring = inner & ~peeled
         out[ring] = (*terrain.rim[i], 255)
         inner = peeled
+    if terrain.under is not None:
+        ldx, ldy = terrain.lip_dir
+        taken = np.zeros_like(inner)
+        for k in range(1, terrain.under_width + 1):
+            band = inner & ~_shift(inner, ldy * k, ldx * k, False) & ~taken
+            out[band] = (*terrain.under, 255)
+            taken |= band
     if terrain.lip is not None:
         ldx, ldy = terrain.lip_dir
         facing = inner & ~_shift(inner, -ldy, -ldx, False)     # edge turned to the light
@@ -227,6 +236,15 @@ MARKS: dict[str, tuple[tuple[int, int], ...]] = {
     "blade": ((0, 0), (0, 1)),
     "pebble": ((0, 0), (1, 0), (0, 1), (1, 1)),
     "stroke": ((0, 0), (1, 0), (2, 0)),
+    "clump": ((1, 0), (0, 1), (1, 1), (2, 1), (1, 2)),
+    "chevron": ((0, 0), (2, 0), (1, 1)),                 # a small V: a blade pair seen from above
+    "spike": ((1, 0), (0, 1), (1, 1), (2, 1)),
+    # patches are broad, low-contrast pools of a second tone: they may overlap each other
+    # and sit under the small marks, which is what breaks the visible repeat of a texture
+    "patch": ((1, 0), (2, 0), (0, 1), (1, 1), (2, 1), (3, 1), (0, 2), (1, 2), (2, 2), (3, 2),
+              (1, 3), (2, 3)),
+    "patch-wide": ((1, 0), (2, 0), (3, 0), (0, 1), (1, 1), (2, 1), (3, 1), (4, 1), (5, 1),
+                   (0, 2), (1, 2), (2, 2), (3, 2), (4, 2), (1, 3), (2, 3), (3, 3), (4, 3)),
 }
 
 
@@ -248,16 +266,17 @@ def scatter_texture(size: int, base: tuple[int, int, int],
         if shape not in MARKS:
             raise ValidationFailed(f"unknown mark {shape!r}; use one of {sorted(MARKS)}")
         cells = MARKS[shape]
+        soft = shape.startswith("patch")
         for _ in range(count):
             for _try in range(40):
                 ox, oy = int(rng.integers(size)), int(rng.integers(size))
                 pts = [((ox + dx) % size, (oy + dy) % size) for dx, dy in cells]
                 near = [((px + ax) % size, (py + ay) % size) for px, py in pts
                         for ax in (-1, 0, 1) for ay in (-1, 0, 1)]
-                if not any(taken[py, px] for px, py in near):
+                if soft or not any(taken[py, px] for px, py in near):
                     for px, py in pts:
                         tex[py, px] = (*colour, 255)
-                        taken[py, px] = True
+                        taken[py, px] = not soft
                     break
     return tex
 
@@ -284,7 +303,10 @@ class Decor:
 def compose_scene(rows: list[str], size: int, base: Terrain, terrains: dict[str, Terrain],
                   props: dict[str, Prop] | None = None, order: str = "",
                   prop_shadow: tuple[int, int, int] | None = None,
-                  decor: list[Decor] | None = None) -> tuple[np.ndarray, np.ndarray]:
+                  decor: list[Decor] | None = None,
+                  placements: list[tuple[str, int, int]] | None = None,
+                  includes: dict[str, str] | None = None
+                  ) -> tuple[np.ndarray, np.ndarray]:
     """Draw a map; returns (ground, props), two RGBA pictures of the same size.
 
     Each character of `rows` is a terrain key (drawn over the base in the order
@@ -311,7 +333,8 @@ def compose_scene(rows: list[str], size: int, base: Terrain, terrains: dict[str,
     for key in layers:
         if key not in terrains:
             continue
-        cells = np.array([[c == key for c in r] for r in rows], bool)
+        also = (includes or {}).get(key, "")
+        cells = np.array([[c == key or c in also for c in r] for r in rows], bool)
         if not cells.any():
             continue
         big = np.kron(cells, np.ones((size, size), bool))
@@ -323,6 +346,10 @@ def compose_scene(rows: list[str], size: int, base: Terrain, terrains: dict[str,
         for x, c in enumerate(r):
             if c in props:
                 placed.append(((y + 1) * size, x * size + size // 2, 0, c))
+    for key, fx, fy in placements or []:
+        if key not in props:
+            raise ValidationFailed(f"a placement uses the unknown prop {key!r}")
+        placed.append((fy, fx, 2, key))
     for d in decor or []:
         if d.prop not in props:
             raise ValidationFailed(f"decor uses the unknown prop {d.prop!r}")
@@ -346,11 +373,12 @@ def compose_scene(rows: list[str], size: int, base: Terrain, terrains: dict[str,
         py = foot_y - prop.foot[1]
         if prop_shadow is not None:
             _blit_shadow(canvas, prop, px, py, prop_shadow)
-        _blit(standing, prop.pixels, px, py)
+        blit(standing, prop.pixels, px, py)
     return canvas, standing
 
 
-def _blit(canvas: np.ndarray, sprite: np.ndarray, px: int, py: int) -> None:
+def blit(canvas: np.ndarray, sprite: np.ndarray, px: int, py: int) -> None:
+    """Copy the solid pixels of a sprite onto a canvas at (px, py), clipped to the canvas."""
     h, w = sprite.shape[:2]
     y0, x0 = max(py, 0), max(px, 0)
     y1, x1 = min(py + h, canvas.shape[0]), min(px + w, canvas.shape[1])
@@ -449,8 +477,8 @@ def ui_panel(width: int, height: int, *, fill: tuple[int, int, int],
 
 
 def ui_slots(panel: np.ndarray, columns: int, rows: int, slot: int, gap: int,
-             left: int, top: int, *, fill: tuple[int, int, int], border: tuple[int, int, int],
-             shade: tuple[int, int, int]) -> np.ndarray:
+             left: int, top: int, *, fill: tuple[int, int, int],
+             border: tuple[int, int, int] | None, shade: tuple[int, int, int]) -> np.ndarray:
     """Draw a grid of inventory slots (a recessed box each) onto a copy of the panel."""
     h, w = panel.shape[:2]
     if columns < 1 or rows < 1 or slot < 6:
@@ -463,11 +491,93 @@ def ui_slots(panel: np.ndarray, columns: int, rows: int, slot: int, gap: int,
     for r in range(rows):
         for c in range(columns):
             x0, y0 = left + c * (slot + gap), top + r * (slot + gap)
+            if border is None:                       # flat tile with a darker lower edge
+                out[y0:y0 + slot, x0:x0 + slot] = (*fill, 255)
+                out[y0 + slot - 2:y0 + slot, x0:x0 + slot] = (*shade, 255)
+                for cx, cy in ((x0, y0), (x0 + slot - 1, y0)):
+                    out[cy, cx] = panel[cy, cx]       # softened top corners
+                continue
             out[y0:y0 + slot, x0:x0 + slot] = (*border, 255)
             out[y0 + 1:y0 + slot - 1, x0 + 1:x0 + slot - 1] = (*fill, 255)
             out[y0 + 1, x0 + 1:x0 + slot - 1] = (*shade, 255)         # recess: dark top and left
             out[y0 + 1:y0 + slot - 1, x0 + 1] = (*shade, 255)
     return out
+
+
+def prop_from_map(rows: list[str], legend: dict[str, tuple[int, int, int]],
+                  foot: tuple[int, int]) -> Prop:
+    """A prop drawn pixel by pixel: one character per pixel, '.' or ' ' transparent, every
+    other character a key of `legend`. This is the hand-placed route, for the small props and
+    characters where each pixel is a decision."""
+    if not rows or any(len(r) != len(rows[0]) for r in rows):
+        raise ValidationFailed("every row of a pixel map must have the same length")
+    h, w = len(rows), len(rows[0])
+    if not (1 <= w <= 128 and 1 <= h <= 128):
+        raise ValidationFailed("a pixel map is 1..128 pixels on each side")
+    if not (0 <= foot[0] < w and 0 <= foot[1] < h):
+        raise ValidationFailed(f"foot {list(foot)} is outside the {w} x {h} map")
+    out = np.zeros((h, w, 4), np.uint8)
+    for y, row in enumerate(rows):
+        for x, ch in enumerate(row):
+            if ch in ". ":
+                continue
+            if ch not in legend:
+                raise ValidationFailed(f"the pixel map uses {ch!r} at row {y}, which the legend "
+                                       "does not define")
+            out[y, x] = (*legend[ch], 255)
+    return Prop(out, foot)
+
+
+_FONT_ROWS = {
+    "A": ".##.|#..#|####|#..#|#..#", "B": "###.|#..#|###.|#..#|###.",
+    "C": ".###|#...|#...|#...|.###", "D": "###.|#..#|#..#|#..#|###.",
+    "E": "####|#...|###.|#...|####", "F": "####|#...|###.|#...|#...",
+    "G": ".###|#...|#.##|#..#|.###", "H": "#..#|#..#|####|#..#|#..#",
+    "I": "####|.##.|.##.|.##.|####", "J": "..##|...#|...#|#..#|.##.",
+    "K": "#..#|#.#.|##..|#.#.|#..#", "L": "#...|#...|#...|#...|####",
+    "M": "#..#|####|####|#..#|#..#", "N": "#..#|##.#|#.##|#..#|#..#",
+    "O": ".##.|#..#|#..#|#..#|.##.", "P": "###.|#..#|###.|#...|#...",
+    "Q": ".##.|#..#|#..#|#.##|.###", "R": "###.|#..#|###.|#.#.|#..#",
+    "S": ".###|#...|.##.|...#|###.", "T": "####|.##.|.##.|.##.|.##.",
+    "U": "#..#|#..#|#..#|#..#|.##.", "V": "#..#|#..#|#..#|.##.|.##.",
+    "W": "#..#|#..#|####|####|#..#", "X": "#..#|.##.|.##.|.##.|#..#",
+    "Y": "#..#|#..#|.##.|.##.|.##.", "Z": "####|...#|.##.|#...|####",
+    "0": ".##.|#..#|#..#|#..#|.##.", "1": ".##.|###.|.##.|.##.|####",
+    "2": ".##.|#..#|..#.|.#..|####", "3": "###.|...#|.##.|...#|###.",
+    "4": "#..#|#..#|####|...#|...#", "5": "####|#...|###.|...#|###.",
+    "6": ".##.|#...|###.|#..#|.##.", "7": "####|...#|..#.|.#..|.#..",
+    "8": ".##.|#..#|.##.|#..#|.##.", "9": ".##.|#..#|.###|...#|.##.",
+    "-": "....|....|.##.|....|....", ":": "....|.#..|....|.#..|....",
+    ".": "....|....|....|....|.#..", "/": "...#|..#.|.##.|.#..|#...",
+    "+": "....|.#..|###.|.#..|....", "!": ".#..|.#..|.#..|....|.#..",
+}
+FONT = {k: v.split("|") for k, v in _FONT_ROWS.items()}
+
+
+def text_width(text: str) -> int:
+    return sum(2 if c == " " else 5 for c in text.upper()) - (1 if text else 0)
+
+
+def draw_text(canvas: np.ndarray, x: int, y: int, text: str, colour: tuple[int, int, int],
+              shadow: tuple[int, int, int] | None = None) -> None:
+    """Draw upper-case text in a 4 x 5 pixel font (A-Z 0-9 - : . / + !), 1 px between letters."""
+    cx = x
+    for ch in text.upper():
+        if ch == " ":
+            cx += 2
+            continue
+        glyph = FONT.get(ch)
+        if glyph is None:
+            raise ValidationFailed(f"the pixel font has no {ch!r}; use A-Z 0-9 - : . / + !")
+        for gy, row in enumerate(glyph):
+            for gx, mark in enumerate(row):
+                if mark != "#":
+                    continue
+                for ox, oy, c in (((1, 1, shadow),) if shadow else ()) + ((0, 0, colour),):
+                    px, py = cx + gx + ox, y + gy + oy
+                    if 0 <= py < canvas.shape[0] and 0 <= px < canvas.shape[1]:
+                        canvas[py, px] = (*c, 255)
+        cx += 5
 
 
 def hex_colour(value: str) -> tuple[int, int, int]:

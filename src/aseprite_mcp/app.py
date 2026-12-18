@@ -49,14 +49,25 @@ Workflow notes:
     whole motion in one image, which is how to judge its arcs and spacing.
 
 Making art that holds up, learned from this server's own output:
-  * Pick the route by subject. Detailed subjects (a full character, a scene) are where
-    hand-placed output has been weakest. Draw them as SVG shapes (curves, overlaps and
-    flat shade shapes are easy there) and reduce the drawing with `svg_to_pixel_art`; a
-    picture that already exists goes through `image_to_pixel_art`. Both give a layered
-    sprite to refine as placed pixels, and `compare_with_reference` shows it next to a
-    reference at the same height. Keep a face or hand at 48 px tall or more, or expect to
-    redraw it by hand. A sprite on transparency cleans up with `remove_stray_pixels` and
-    `normalize_edge_runs`. Icons, props and small sprites draw well by hand, as below.
+  * For an RPG hero, villager or humanoid enemy start with `make_rpg_character` (six races,
+    two genders, six classes, chibi or tall, front, side and back); with animate=True
+    for idle and walk frames; with include_parts=True
+    edit its parts to go beyond it. Monsters are built with compose_sprite_parts(keyline=True):
+    polygon masses, biggest first, planes of light and shade inside each, grain on every
+    material, muted colours, one light over the whole figure, black only around the figure
+    and into deep overlaps. Read `master_skill_get_guidance("references/characters.md")`
+    before making a cast; a whole worked monster is in "templates/monster-parts-example.json".
+    To animate a part-built sprite pass `animations` to compose_sprite_parts (idle, walk).
+  * Pick the route by size, and measure the size first: a reference sprite is usually
+    shown several times larger than it is (finished monsters are often only 36x45 to
+    50x54 px, chibi heroes 20x34 to 26x40). From 20 to 96 px, build the sprite at its final
+    size with `compose_sprite_parts`: one hand-placed part per mass, each closed by its own
+    1 px line, 3 to 5 tones inside it, air between legs, arms and wings. Above that (bosses,
+    portraits, large props) draw SVG shapes and reduce them with `svg_to_pixel_art`; a
+    picture that already exists goes through `image_to_pixel_art`. Either way the result
+    is a layered sprite to refine, and `compare_with_reference` shows it next to a
+    reference at the same height. A sprite on transparency cleans up with
+    `remove_stray_pixels` and `normalize_edge_runs`.
   * Plan colour first: one ramp per material from `generate_ramp` (set `chroma`, or
     its greys go neutral), and an outline colour darker than every ramp.
   * Block in the silhouette with shapes (`draw_ellipse_in_box`, `draw_rectangle`),

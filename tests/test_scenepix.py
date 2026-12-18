@@ -153,3 +153,69 @@ def test_shade_adds_bands_and_stays_inside_a_locked_palette():
         vp.pixelize_svg(_flat_blob_svg(), 40, 40, shade=2.0)
     with pytest.raises(ValidationFailed):
         vp.pixelize_svg(_flat_blob_svg(), 40, 40, shade=0.5, light="below")
+
+
+def test_patches_overlap_and_sit_under_the_small_marks():
+    tex = sp.scatter_texture(
+        32, GRASS, [((70, 180, 110), "patch-wide", 6), ((200, 110, 80), "dot", 6)], seed=2)
+    colours = {tuple(p[:3]) for p in tex.reshape(-1, 4)}
+    assert colours == {GRASS, (70, 180, 110), (200, 110, 80)}
+    assert (tex == sp.scatter_texture(
+        32, GRASS, [((70, 180, 110), "patch-wide", 6), ((200, 110, 80), "dot", 6)], seed=2)).all()
+
+
+def test_prop_from_map_reads_a_hand_drawn_grid():
+    prop = sp.prop_from_map(["oo", "o."], {"o": INK}, (0, 1))
+    assert prop.pixels.shape == (2, 2, 4) and prop.pixels[1, 1, 3] == 0
+    assert tuple(prop.pixels[0, 0][:3]) == INK
+    with pytest.raises(ValidationFailed):
+        sp.prop_from_map(["oo", "o"], {"o": INK}, (0, 0))      # ragged
+    with pytest.raises(ValidationFailed):
+        sp.prop_from_map(["ox"], {"o": INK}, (0, 0))           # unknown legend key
+    with pytest.raises(ValidationFailed):
+        sp.prop_from_map(["oo"], {"o": INK}, (5, 0))           # foot outside
+
+
+def test_under_band_darkens_the_side_away_from_the_light():
+    under = (10, 120, 90)
+    t = terrain(rim=(INK,), under=under, under_width=2, lip=(230, 255, 240), inset=2, rounding=2)
+    tile = sp.blob_tile(0, 16, t)
+    colours = [tuple(p[:3]) for p in tile.reshape(-1, 4) if p[3]]
+    assert under in colours and (230, 255, 240) in colours
+    ys, _xs = np.nonzero((tile[..., :3] == under).all(-1) & (tile[..., 3] > 0))
+    yl, _ = np.nonzero((tile[..., :3] == (230, 255, 240)).all(-1) & (tile[..., 3] > 0))
+    assert ys.mean() > yl.mean()          # light from the top-left: the dark band is lower
+
+
+def test_includes_keeps_a_terrain_continuous_under_another():
+    base = sp.Terrain(sp.scatter_texture(16, DIRT, [], seed=0))
+    grass = terrain()
+    pond = sp.Terrain(sp.scatter_texture(16, (30, 80, 200), [], seed=0), inset=3)
+    rows = ["GGG", "GWG", "GGG"]
+    hole, _ = sp.compose_scene(rows, 8, base, {"G": grass, "W": pond}, order="GW")
+    filled, _ = sp.compose_scene(rows, 8, base, {"G": grass, "W": pond}, order="GW",
+                                 includes={"G": "W"})
+    assert tuple(hole[9, 9][:3]) == DIRT                # a hole in the grass round the pond
+    assert tuple(filled[9, 9][:3]) == GRASS             # grass runs on under the pond
+    assert tuple(filled[12, 12][:3]) == (30, 80, 200)   # the pond itself is unchanged
+
+
+def test_placements_put_a_prop_at_an_exact_pixel():
+    sprite = np.zeros((4, 4, 4), np.uint8)
+    sprite[:] = (*DIRT, 255)
+    props = {"X": sp.Prop(sprite, (2, 3))}
+    _, standing = sp.compose_scene(["..", ".."], 8, terrain(), {}, props, placements=[("X", 10, 12)])
+    ys, xs = np.nonzero(standing[..., 3])
+    assert (xs.min(), xs.max(), ys.min(), ys.max()) == (8, 11, 9, 12)
+    with pytest.raises(ValidationFailed):
+        sp.compose_scene(["."], 8, terrain(), {}, props, placements=[("Z", 1, 1)])
+
+
+def test_pixel_font_draws_and_refuses_unknown_glyphs():
+    canvas = np.zeros((8, 30, 4), np.uint8)
+    sp.draw_text(canvas, 1, 1, "AB 1", INK)
+    assert (canvas[..., 3] > 0).any()
+    assert sp.text_width("AB") == 9 and sp.text_width("") == 0
+    assert canvas[1, 2, 3] == 255                       # the top bar of the A
+    with pytest.raises(ValidationFailed):
+        sp.draw_text(canvas, 0, 0, "a@", INK)

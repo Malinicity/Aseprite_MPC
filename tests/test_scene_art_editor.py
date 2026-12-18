@@ -77,3 +77,65 @@ def test_ui_panel_validation():
         scene_art.make_ui_panel("sceneui_c.aseprite", 8, 8, _COLORS)
     with pytest.raises(ValidationFailed):
         scene_art.make_ui_panel("sceneui_c.aseprite", 40, 30, {"fill": "#000000"})
+
+
+def test_compose_scene_takes_a_hand_drawn_pixel_map_prop():
+    crate = {"map": ["oooo", "oddo", "oddo", "oooo"], "legend": {"o": "#1d1530", "d": "#e8b090"},
+             "foot": [2, 3]}
+    r = scene_art.compose_scene("scenesc_map.aseprite", ["..", ".C"], PAL, {"base": "#58c46c"},
+                                props={"C": crate}, overwrite=True)
+    assert r["layers"] == ["ground", "props"] and r["palette_closed"] is True
+
+
+@pytest.mark.parametrize("prop", [
+    {"map": ["oo"], "legend": {"o": "#1d1530"}},                                  # no foot
+    {"map": ["oo"], "legend": {"..": "#1d1530"}, "foot": [0, 0]},                 # bad key
+    {"map": ["oo"], "legend": {"o": "#1d1530"}, "foot": [0, 0], "svg": SPRITE},   # both routes
+    {"map": ["ox"], "legend": {"o": "#1d1530"}, "foot": [0, 0]},                  # undefined key
+])
+def test_pixel_map_prop_refusals(prop):
+    with pytest.raises(ValidationFailed):
+        scene_art.compose_scene("scenesc_map_bad.aseprite", ["P"], PAL, {"base": "#58c46c"},
+                                props={"P": prop}, overwrite=True)
+
+
+def test_compose_scene_draws_ui_overlays_on_their_own_layer():
+    legend = {"o": "#1d1530", "d": "#e8b090"}
+    overlays = [
+        {"type": "panel", "x": 2, "y": 2, "width": 40, "height": 30, "colors": _COLORS},
+        {"type": "slots", "x": 6, "y": 8, "columns": 2, "rows": 1, "size": 10, "gap": 2,
+         "fill": "#c8694b", "shade": "#8a3d2c"},
+        {"type": "text", "x": 6, "y": 4, "text": "HP 12", "color": "#f6f0e2"},
+        {"type": "sprite", "x": 8, "y": 10, "map": ["oo", "od"], "legend": legend},
+    ]
+    r = scene_art.compose_scene("scenesc_ui.aseprite", ["...."] * 3, PAL, {"base": "#58c46c"},
+                                overlays=overlays, overwrite=True)
+    assert r["layers"] == ["ground", "ui"] and r["palette_closed"] is True
+
+
+@pytest.mark.parametrize("overlay", [
+    {"type": "wat", "x": 0, "y": 0},
+    {"type": "text", "x": 0, "y": 0, "text": "no@", "color": "#ffffff"},
+    {"type": "text", "x": 0, "y": 0, "text": "", "color": "#ffffff"},
+    {"type": "panel", "x": 0, "y": 0, "width": 4, "height": 4, "colors": _COLORS},
+    {"type": "sprite", "x": 0, "y": 0, "map": ["ox"], "legend": {"o": "#000000"}},
+    {"type": "slots", "x": 0, "y": 0, "fill": "#ffffff", "shade": "#000000", "extra": 1},
+])
+def test_overlay_refusals(overlay):
+    with pytest.raises(ValidationFailed):
+        scene_art.compose_scene("scenesc_ui_bad.aseprite", ["."], PAL, {"base": "#58c46c"},
+                                overlays=[overlay], overwrite=True)
+
+
+def test_placements_and_includes_through_the_tool():
+    props = {"P": {"map": ["oo", "oo"], "legend": {"o": "#1d1530"}, "foot": [1, 1]}}
+    terr = {"G": {**TERRAIN, "includes": "W"}, "W": {"base": "#4a2a24"}}
+    r = scene_art.compose_scene("scenesc_pin.aseprite", ["GGG", "GWG", "GGG"], PAL,
+                                {"base": "#c8694b"}, terr, props,
+                                placements=[{"prop": "P", "x": 20, "y": 30}], order="GW",
+                                overwrite=True)
+    assert r["layers"] == ["ground", "props"]
+    with pytest.raises(ValidationFailed):
+        scene_art.compose_scene("scenesc_pin.aseprite", ["."], PAL, {"base": "#58c46c"},
+                                props=props, placements=[{"prop": "Q", "x": 1, "y": 1}],
+                                overwrite=True)

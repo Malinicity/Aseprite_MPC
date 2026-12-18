@@ -26,7 +26,8 @@ description: "Produce y audita pixel art original en Aseprite con Malloy MCP: SN
 | Elegir y medir el estilo (SNES clásico, SNES premium, HD-2D) | `references/style-profiles.md` |
 | Generadores PGF (vistas, clips, mundos) y sus límites | `references/pgf-workflow.md` |
 | Nivel de calidad objetivo (chibi, monstruos, escenas RPG) y brecha actual | `references/visual-targets.md` |
-| Dibujar un sujeto con detalle en SVG y reducirlo a pixel art por capas | `references/vector-pixel-art.md` |
+| Crear personajes RPG (razas, géneros, clases, proporciones) y monstruos | `references/characters.md` |
+| Dibujar cualquier sprite: piezas a píxel (20–96 px) o SVG reducido (más grande) | `references/vector-pixel-art.md` |
 | Escenas cenitales, autotile de 47 tiles, props y paneles de UI en paleta cerrada | `references/scene-tiles-ui.md` |
 | Cinemático, inspiración técnica Eastward | `references/eastward-cinematic-style.md` |
 | Personajes, criaturas, idle, walk, attack | `references/character-animation.md` |

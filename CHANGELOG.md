@@ -8,11 +8,35 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- **Animated RPG characters**: `make_rpg_character(animate=True)` writes tagged `idle` and
+  `walk` frames for every race, gender, class, view and proportion.
+- **Part animations in `compose_sprite_parts`**: `animations` moves or hides named part groups
+  frame by frame and writes one tagged `.aseprite`; parts move rigidly, so grain does not
+  shimmer between frames.
+- **Painting by masses in `compose_sprite_parts`**: filled polygons (`poly`), light and shade
+  `planes` clipped to their part, repeatable `grain` texture, coloured inner lines and `keyline`
+  (ink only around the figure). A worked monster ships in
+  `master_skill/templates/monster-parts-example.json`.
+- **RPG character kit** (191 tools): `make_rpg_character` builds original characters by race
+  (human, elf, dwarf, orc, halfling, catfolk), gender and class, chibi or tall, in front, side and back
+  views, as layered sprites (guide: `master_skill/references/characters.md`); `include_parts` returns the parts so they can be edited and recomposed.
+- **Sprites from hand-placed parts** (190 tools): `compose_sprite_parts` builds a game sprite
+  at its final size (20 to 96 px) from character maps, thick strokes and dots painted back to
+  front; every part closes itself with a 1 px line, and named parts become layers ready to
+  animate. Measuring the reference sprites showed they are 28 to 50 px on a 3.5 to 4 px grid,
+  and that reducing a larger drawing to that size reads as vector art.
+- **Volume and part lines in the converter:** `svg_to_pixel_art` and `image_to_pixel_art` gain
+  `volume`, `volume_style` (`round` or `cel`), `max_colors` and `outline="parts"`; layers named
+  `detail...` or `flat...` keep their colours. The layer limit rises to 64.
+
 - **Terrain autotiles, scene composer and UI panels** (189 tools): `autotile_blob47` draws the
   47-tile blob set of a terrain (texture, rim, lip, cast shadow, rounded or bushy corners) with
   a neighbour-mask lookup; `compose_scene` builds a top-down scene from a text map, terrain
   definitions, SVG props and scattered decor on a closed palette (`ground` and `props`
   layers); `make_ui_panel` draws a 9-slice framed panel with an optional slot grid.
+  `compose_scene` also takes hand-drawn pixel-map props, exact `placements`, terrain `includes`,
+  and `ui` overlays (panel, slots, text in a 4 x 5 pixel font, sprites); terrains gain `under`
+  and larger `fringe`; textures gain `patch`, `chevron`, `clump` and `spike` marks.
   `svg_to_pixel_art` and `image_to_pixel_art` gain `shade` and `light`: an optional
   hue-shifted shadow and highlight band per flat region (off by default).
 

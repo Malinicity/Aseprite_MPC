@@ -174,3 +174,100 @@ def test_png_input_fits_without_distortion_and_drops_a_flat_background() -> None
 def test_unreadable_png_is_refused() -> None:
     with pytest.raises(ValidationFailed):
         v.pixelize_png(b"not an image", 16, 16)
+
+
+# ------------------------------------------------------------- volume and part lines
+
+PARTS = (
+    '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40">'
+    '<g id="layer-body"><ellipse cx="20" cy="22" rx="17" ry="15" fill="#4f9a62"/></g>'
+    '<g id="layer-arm"><ellipse cx="14" cy="24" rx="8" ry="9" fill="#4f9a62"/></g>'
+    '<g id="layer-flat-face"><rect x="22" y="12" width="10" height="8" fill="#ffd0b0"/></g>'
+    '<g id="layer-detail-eye"><rect x="25" y="14" width="2" height="3" fill="#201020"/></g></svg>'
+)
+
+
+def _parts(**kw) -> v.PixelArt:
+    return v.pixelize_svg(PARTS, 40, 40, colors=8, seed=0, **kw)
+
+
+def _lightness(c) -> float:
+    return float(v.srgb_to_oklab(np.array([c], dtype=np.uint8))[0][0])
+
+
+@pytest.mark.parametrize("style", ["round", "cel"])
+def test_volume_lights_the_side_facing_the_light(style: str) -> None:
+    flat = _parts()
+    art = _parts(volume=1.0, volume_style=style, light="top-left")
+    body = art.layers["body"]
+    assert set(body) == set(flat.layers["body"])
+    xs = [x for x, _ in body]
+    ys = [y for _, y in body]
+    cx, cy = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
+    top_left = [_lightness(c) for (x, y), c in body.items() if x < cx - 6 and y < cy - 4]
+    low_right = [_lightness(c) for (x, y), c in body.items() if x > cx + 6 and y > cy + 4]
+    assert np.mean(top_left) > np.mean(low_right) + 0.05
+    assert art.stats["shaded_pixels"] > 0
+
+
+def test_volume_leaves_flat_and_detail_layers_as_drawn() -> None:
+    flat, art = _parts(), _parts(volume=1.0)
+    assert art.layers["flat-face"] == flat.layers["flat-face"]
+    assert art.layers["detail-eye"] == flat.layers["detail-eye"]
+
+
+def test_light_direction_mirrors_the_shading() -> None:
+    left = _parts(volume=1.0, volume_style="cel", light="top-left").layers["body"]
+    right = _parts(volume=1.0, volume_style="cel", light="top-right").layers["body"]
+    assert left != right
+
+
+def test_part_lines_separate_overlapping_masses() -> None:
+    plain = _parts()
+    art = _parts(outline="parts")
+    changed = {k for k, c in art.layers["body"].items() if plain.layers["body"].get(k) != c}
+    assert changed and art.stats["part_line_pixels"] >= len(changed)
+    arm = art.layers["arm"]
+    for x, y in changed:                                   # the line hugs the part above
+        assert any(n in arm or n in art.layers["flat-face"]
+                   for n in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)))
+        assert _lightness(art.layers["body"][(x, y)]) < _lightness(plain.layers["body"][(x, y)])
+    assert "outline" in art.layers
+
+
+def test_detail_layers_cast_no_part_line() -> None:
+    art = _parts(outline="parts")
+    eye = art.layers["detail-eye"]
+    face = art.layers["flat-face"]
+    plain = _parts().layers["flat-face"]
+    beside_eye = [k for k in face if any(n in eye for n in ((k[0] + 1, k[1]), (k[0] - 1, k[1])))]
+    assert beside_eye and all(face[k] == plain[k] for k in beside_eye)
+
+
+def test_max_colors_caps_the_result() -> None:
+    art = _parts(volume=1.0, outline="parts", max_colors=6)
+    used = {c for layer in art.layers.values() for c in layer.values()}
+    assert len(used) <= 6 and art.stats["colors_merged"] > 0
+
+
+def test_volume_with_a_locked_palette_stays_inside_it() -> None:
+    locked = ["#1b1020", "#2f6a44", "#4f9a62", "#8fca7a", "#ffd0b0"]
+    art = v.pixelize_svg(PARTS, 40, 40, palette=[v.parse_hex(c) for c in locked],
+                         volume=1.0, outline="parts", seed=0)
+    used = {c for layer in art.layers.values() for c in layer.values()}
+    keyline = set(art.layers["outline"].values())
+    assert used - keyline <= {v.parse_hex(c) for c in locked}
+
+
+def test_greys_keep_grey_shadows() -> None:
+    for tone in (0, 1, 3, 4):
+        r, g, b = v._tone_colour((140, 134, 126), tone, 1.0)
+        assert max(r, g, b) - min(r, g, b) <= 24
+
+
+@pytest.mark.parametrize("kw", [{"volume": 1.5}, {"volume_style": "soft"}, {"max_colors": 1},
+                                {"max_colors": 999}, {"outline": "all"},
+                                {"volume": 1.0, "light": "below"}])
+def test_bad_volume_arguments_are_refused(kw: dict) -> None:
+    with pytest.raises(ValidationFailed):
+        _parts(**kw)
