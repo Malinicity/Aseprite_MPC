@@ -85,6 +85,7 @@ end
 for _, t in ipairs(ARG.tags) do
   local tag = spr:newTag(t.from, t.to)
   tag.name = t.name
+  if t.once then tag.repeats = 1 end
 end
 spr:saveAs(ARG.dst)
 RESULT = { frames = #spr.frames, tags = #spr.tags }
@@ -142,7 +143,19 @@ def _write(art: vectorpix.PixelArt, dst: Path) -> dict[str, Any]:
     }
 
 
-def _write_animation(anim: partpix.Animation, dst: Path) -> dict[str, Any]:
+def _check_play_once(play_once: list[str] | None, animations: dict[str, Any] | None) -> None:
+    if play_once is None:
+        return
+    if not isinstance(play_once, list) or not all(isinstance(n, str) for n in play_once):
+        raise ValidationFailed("play_once must be a list of animation names")
+    names = list(animations) if isinstance(animations, dict) else []
+    unknown = [n for n in play_once if n not in names]
+    if unknown:
+        raise ValidationFailed(f"play_once names {unknown[0]!r}, which is not in animations; "
+                               f"known: {', '.join(map(str, names)) or 'none'}")
+
+
+def _write_animation(anim: partpix.Animation, dst: Path, once: list[str] | None = None) -> dict[str, Any]:
     if not anim.layers:
         raise ValidationFailed("nothing to write: every layer is empty")
     first = anim.frames[0][1]
@@ -155,7 +168,7 @@ def _write_animation(anim: partpix.Animation, dst: Path) -> dict[str, Any]:
     run_lua(_WRITE_ANIM_LUA, {
         "dst": lua_path(dst), "width": first.width, "height": first.height,
         "palette": [list(c) for c in colours], "names": anim.layers, "frames": frames,
-        "tags": [{"name": n, "from": a, "to": b} for n, a, b in anim.tags]})
+        "tags": [{"name": n, "from": a, "to": b, "once": n in (once or [])} for n, a, b in anim.tags]})
     warnings = [f"{anim.clipped} pixels fall outside the canvas and were cut; "
                 "make the canvas larger or change 'offset'"] if anim.clipped else []
     return {
@@ -305,6 +318,7 @@ def compose_sprite_parts(
     materials: dict[str, str | list[str]] | None = None,
     outline_style: str = "ink",
     contact_shadow: bool = False,
+    play_once: list[str] | None = None,
 ) -> dict[str, Any]:
     """Build a game sprite from hand-placed parts at its final size, each closed by a 1 px line.
 
@@ -395,13 +409,17 @@ def compose_sprite_parts(
             the lit side (left and top) with the dark of the material it closes.
         contact_shadow: Darken by one tone the material just below and right of a part that
             covers it. Only over keys that belong to `materials`.
+        play_once: Animation names that play one time and stop (an attack, a spell, a fall); the
+            rest loop. Exports to Godot and GIF follow it.
     """
+    _check_play_once(play_once, animations)
     dst = ensure_output_path(output, overwrite=overwrite)
     shift = tuple(offset) if offset is not None else (0, 0)
     finish = {"materials": materials, "outline_style": outline_style, "contact_shadow": contact_shadow}
     if animations is not None:
         return _write_animation(partpix.animate(parts, width, height, palette, animations, ink=ink,
-                                                offset=shift, keyline=keyline, **finish), dst)
+                                                offset=shift, keyline=keyline, **finish), dst,
+                                once=play_once)
     art = partpix.compose(parts, width, height, palette, ink=ink, offset=shift, keyline=keyline,
                           **finish)
     return _write(art, dst)

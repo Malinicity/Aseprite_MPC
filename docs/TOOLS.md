@@ -4616,6 +4616,8 @@ Args:
         the lit side (left and top) with the dark of the material it closes.
     contact_shadow: Darken by one tone the material just below and right of a part that
         covers it. Only over keys that belong to `materials`.
+    play_once: Animation names that play one time and stop (an attack, a spell, a fall); the
+        rest loop. Exports to Godot and GIF follow it.
 
 | Parameter | Type | Required | Default |
 | --- | --- | --- | --- |
@@ -4632,6 +4634,7 @@ Args:
 | `materials` | object | no | _none_ |
 | `outline_style` | string | no | ink |
 | `contact_shadow` | boolean | no | False |
+| `play_once` | array<string> | no | _none_ |
 
 
 ### `image_to_pixel_art`

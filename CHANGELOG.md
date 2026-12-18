@@ -17,6 +17,8 @@ All notable changes to this project are documented here. The format is based on
 - `compose_sprite_parts`: `strands` combs hair and cloth into locks and folds, `planes` take
   `shift` (tones along the material ramp), and `stats.finish` reports `woven`, the share of
   alternating pixels that read as knitting.
+- `compose_sprite_parts`: `play_once` names the animations that play one time and stop (attacks,
+  spells, falls), so Godot and GIF exports do not loop them.
 - `compose_sprite_parts`: `surface` models a part as stone, crystal, bark, leaves, needles, fur,
   scales or a smooth mass with the tones of its material; `limb` draws tapering curved members;
   animation frames take `lean`, which slants a part group from its top row.

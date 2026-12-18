@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import re
+
 import pytest
 from PIL import Image
 
 from aseprite_mcp.core.errors import ValidationFailed
 from aseprite_mcp.tools import vector_art
 from aseprite_mcp.tools.export import export_png
+from aseprite_mcp.tools.export_presets import export_godot_spriteframes
 from aseprite_mcp.tools.inspect import get_sprite_info
 
 SVG = (
@@ -129,6 +132,26 @@ def test_compose_sprite_parts_writes_tagged_animation_frames() -> None:
         rgba = img.convert("RGBA")
         assert rgba.getpixel((5, 3))[3] == 0                       # the body came down one row
         assert rgba.getpixel((5, 5)) == (58, 138, 74, 255)
+
+
+def test_play_once_stops_an_action_and_leaves_the_rest_looping() -> None:
+    parts = [{"name": "body", "x": 4, "y": 4, "rows": ["aaaa", "aaaa", "aaaa"]}]
+    moves = {"idle": [{}, {"move": {"body": [0, 1]}}], "attack": [{}, {"move": {"body": [-1, 0]}}]}
+    vector_art.compose_sprite_parts(parts, {"a": "#3a8a4a"}, "once.aseprite", 16, 16,
+                                    animations=moves, play_once=["attack"])
+    export_godot_spriteframes("once.aseprite", "once.tres")
+    from aseprite_mcp.core import config
+    text = config.resolve("once.tres").read_text(encoding="utf-8")
+    loops = {name: loop for loop, name in re.findall(r'"loop": (true|false),\s*"name": &"(\w+)"', text)}
+    assert loops == {"idle": "true", "attack": "false"}
+
+
+def test_play_once_refuses_a_name_that_is_not_an_animation() -> None:
+    parts = [{"name": "body", "x": 4, "y": 4, "rows": ["aaaa", "aaaa"]}]
+    for animations in (None, {"idle": [{}]}):
+        with pytest.raises(ValidationFailed, match="atack"):
+            vector_art.compose_sprite_parts(parts, {"a": "#3a8a4a"}, "once_bad.aseprite", 16, 16,
+                                            animations=animations, play_once=["atack"])
 
 
 def test_make_rpg_character_animated_writes_idle_and_walk() -> None:

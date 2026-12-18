@@ -138,7 +138,7 @@ Partir de la versión de frente y cambiar, hacia el lado al que mira (aquí, la 
 
 ## Animar un monstruo
 
-Las mismas piezas, movidas por grupo: `compose_sprite_parts(..., animations={"idle": [...], "walk": [...]})`. Cada cuadro es `{"move": {grupo: [dx, dy]}, "hide": [grupo], "duration": ms}`; `{}` es la figura aprobada. Las piezas se mueven rígidas, así que el grano no parpadea. Sale un `.aseprite` con una etiqueta por animación.
+Las mismas piezas, movidas por grupo: `compose_sprite_parts(..., animations={"idle": [...], "walk": [...]})`. Cada cuadro es `{"move": {grupo: [dx, dy]}, "hide": [grupo], "duration": ms}`; `{}` es la figura aprobada. Las piezas se mueven rígidas, así que el grano no parpadea. Sale un `.aseprite` con una etiqueta por animación. `play_once=["ataque"]` marca las que se ejecutan una vez y paran; las demás se repiten. En una acción, el efecto (estela, destello) es una pieza más, oculta con `hide` en todos los cuadros menos el suyo: 2 o 3 cuadros cortos (60 a 90 ms) entre una preparación y una recuperación más largas (110 a 160 ms). Dar margen al lienzo para el gesto y el efecto.
 
 - **Preparar las piezas**: un `name` por cada cosa que se mueve (muslo, canilla, pie, antebrazo, cabeza) y también en ojos, grietas y musgo, o no acompañan a su masa.
 - **Reposo** (4 o 5 cuadros, 180 a 260 ms): primero baja 1 px el pecho, después cabeza y brazos; las piernas quietas.
