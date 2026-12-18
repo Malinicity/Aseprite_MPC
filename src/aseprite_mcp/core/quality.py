@@ -24,6 +24,7 @@ runner with no editor installed.
 from __future__ import annotations
 
 import colorsys
+import functools
 import itertools
 from typing import NamedTuple
 
@@ -54,6 +55,7 @@ class BBox(NamedTuple):
         return self.y1 - self.y0 + 1
 
 
+@functools.lru_cache(maxsize=4096)
 def _rgba(color: str) -> tuple[int, int, int, int]:
     c = color.lstrip("#")
     if len(c) == 6:

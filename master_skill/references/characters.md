@@ -47,11 +47,43 @@ El género cambia hombros, cintura, caída de la ropa, ojos o mejillas y peinado
 - **Otra armadura o arma**: sustituir las piezas con `name` `armour` o `weapon`.
 - **Seña propia** (cicatriz, parche, joya, capa rota): `dots` o `rows` pequeños al final de la lista.
 
+## Héroes de unos 34 px con acabado premium
+
+Cuando el personaje importa (protagonistas), no usar el kit: dibujarlo con `compose_sprite_parts` y estas tres opciones.
+
+```json
+{"materials": {"abcde": "#7a5034", "fghi": "#46667a"}, "outline_style": "material", "contact_shadow": true}
+```
+
+- **`materials`**: letras de oscuro a claro y un color base; la herramienta saca la rampa (sombra fría, luz cálida). Una lista de colores la fija a mano. Cambiar el color base recolorea al personaje.
+- **`outline_style: "material"`**: línea teñida arriba y a la izquierda, tinta abajo y a la derecha.
+- **`contact_shadow`**: un tono menos justo debajo de cada pieza que tapa a otra.
+
+Orden que funciona:
+
+1. Una frase de silueta y pose por personaje, y **un gesto propio**: palma abierta, mano en la cadera, plano bajo el brazo. Nunca los dos brazos colgando.
+2. Cabeza de 16 × 13 con puntas que rompan el borde y al menos una raya o mechón; entradas, moño o melena distintos en cada uno.
+3. Torso de 10 px y unas 12 filas, con abertura de ropa, correa en diagonal, cinturón con un punto de oro y faldón abierto.
+4. Usar los dos tonos más oscuros en casi la mitad de la figura; el claro, solo arriba a la izquierda.
+5. Calzado distinto por personaje (botas, vendas, zapato con hebilla).
+6. Pelo y tela: dibujar dónde cae la luz y pasar `strands` para agruparla en mechones o pliegues. Pelo: `{"on": "c", "from": [7, -1], "width": 2, "depth": 2}` con el origen en la coronilla. Falda o túnica: origen unos 14 px por encima de la cintura y `width` 1. **Nunca damero**: alternar tonos píxel a píxel parece tejido de punto, y `stats.finish.woven` lo avisa.
+7. Leer `stats.finish`, corregir lo que señale y mirar la figura ampliada. Si la cifra mejora y el dibujo empeora, manda el dibujo.
+
 ## Monstruos: piezas a mano
 
 No hay kit: cada criatura es una silueta propia. Tamaños a este nivel: unos 47 × 43 (serpiente), 55 × 51 (golem), 68 × 54 (ogro con maza). Ejemplo completo y listo para componer: `templates/monster-parts-example.json`.
 
 Usar `compose_sprite_parts` con **`keyline=True`**.
+
+**Ejemplos terminados y animados** (llamadas completas a `compose_sprite_parts`): `templates/monster-stone-golem.json`, `templates/monster-root-wolf.json`, `templates/monster-glass-scorpion.json`; personajes en `templates/character-side-walk.json` y `templates/character-front-idle.json`. Leer el más parecido antes de dibujar uno nuevo e igualar su densidad.
+
+**Que no desentonen junto a los personajes.** Un polígono grande con dos o tres tonos planos se ve inacabado al lado de una figura trabajada píxel a píxel:
+
+- `surface` en todas las masas: `stone` (golem), `bark` (raíces, madera), `crystal` (vidrio, hielo), `smooth` (máscara, hueso). `contrast` 110 a 130 y la tecla media de la rampa.
+- Muchas piezas pequeñas en vez de una grande: de 35 a 60 por monstruo. Brazos, raíces y colas con `limb` y `widths` que afinan.
+- Cara, ojos, dientes y runas, a mano con `rows`, `line` y `dots`.
+- Comparar siempre en la misma imagen y a la misma escala con un personaje ya aprobado antes de darlo por bueno.
+- En animación, `lean` para patas, mangas y colas: la parte de arriba queda fija.
 
 ### Lo que separa un monstruo de juego de un muñeco
 
@@ -63,6 +95,10 @@ Usar `compose_sprite_parts` con **`keyline=True`**.
 | Colores apagados, rampa de 5 o 6 tonos con cambio de matiz | Colores puros y saturados |
 | Planos de luz grandes con `planes`, luego `grain` para piedra, piel o escamas | Degradados suaves o superficies lisas |
 | Masas que se solapan y encajan | Cuentas o salchichas en fila |
+
+### Que no parezca un hombre disfrazado
+
+Brazos hasta el suelo, cabeza hundida entre los hombros, cintura partida o estrecha, y algo que un cuerpo no puede hacer (piezas sueltas, un hueco con luz). Con `materials`, los planos llevan `shift` en vez de color: +1 a la izquierda, -1 a la derecha, -2 en las juntas, +2 en el canto que recibe la luz.
 
 ### Orden de trabajo
 

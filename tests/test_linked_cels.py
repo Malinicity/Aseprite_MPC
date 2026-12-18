@@ -15,8 +15,10 @@ import pytest
 from aseprite_mcp.core.errors import ValidationFailed
 from aseprite_mcp.core.runner import AsepriteError
 from aseprite_mcp.tools import cels, drawing, frames, inspect, sprite
+from built_once import built_once
 
 
+@built_once(lambda request, suffix: f"lc/{request.node.name}{suffix}.aseprite")
 def _strip(request, count: int = 5) -> str:
     """One drawn square copied onto every frame, each frame its own copy to begin with."""
     name = f"lc/{request.node.name}.aseprite"

@@ -9,6 +9,7 @@ from ..core.limits import (
     MAX_BRUSH_PLOTS,
     MAX_PIXEL_LIST_LENGTH,
     check_count,
+    check_entries,
     check_list_length,
     check_region_size,
 )
@@ -64,7 +65,7 @@ def draw_brush(
     ax = (w // 2) if anchor == "center" else 0
     ay = (h // 2) if anchor == "center" else 0
     offsets = [[cx - ax, ry - ay] for cx, ry in cells]
-    pts = [[int(p["x"]), int(p["y"])] for p in points]
+    pts = [[p["x"], p["y"]] for p in check_entries("points", points, ("x", "y"))]
     args = {
         "src": lua_path(resolve_path(filename)),
         "layer": layer, "frame": int(frame),
@@ -180,6 +181,10 @@ def mirror_layer(
         "direction": direction, "source_side": source_side, "axis": axis,
     }
     snippet = """
+    local extent = ARG.direction == "horizontal" and img.width or img.height
+    if ARG.axis ~= nil and (ARG.axis < 0 or ARG.axis > extent) then
+      error("axis is " .. ARG.axis .. "; it must be from 0 to " .. extent, 0)
+    end
     if ARG.direction == "horizontal" then
       local ax = ARG.axis or math.floor(img.width / 2)
       for y = 0, img.height - 1 do
@@ -232,7 +237,7 @@ def draw_symmetric_pixels(
     # Same cap as draw_pixels: the mirroring is a constant factor (up to 4 plots each)
     # on top of the same list, so the list is what needs bounding.
     check_list_length("pixels", pixels, MAX_PIXEL_LIST_LENGTH)
-    pts = [[int(p["x"]), int(p["y"])] for p in pixels]
+    pts = [[p["x"], p["y"]] for p in check_entries("pixels", pixels, ("x", "y"))]
     args = {
         "src": lua_path(resolve_path(filename)),
         "layer": layer, "frame": int(frame),

@@ -139,3 +139,51 @@ def test_placements_and_includes_through_the_tool():
         scene_art.compose_scene("scenesc_pin.aseprite", ["."], PAL, {"base": "#58c46c"},
                                 props=props, placements=[{"prop": "Q", "x": 1, "y": 1}],
                                 overwrite=True)
+
+
+PART_PROP = {"parts": [{"rows": [".bc.", "abcd", ".ab."]}], "materials": {"abcd": "#6a7a90"},
+             "width": 8, "height": 7, "offset": [2, 2], "foot": [4, 5]}
+
+
+def test_part_props_lighting_and_a_chosen_palette():
+    r = scene_art.compose_scene("scenesc_lit.aseprite", ["...", ".P.", "..."], [],
+                                {"base": "#58c46c"}, props={"P": PART_PROP}, overwrite=True,
+                                lighting={"ambient": "#7f93c8", "lights": [
+                                    {"x": 24, "y": 24, "radius": 20, "color": "#ffb35c"}]})
+    assert r["palette_closed"] and 4 < len(r["palette"]) <= 64
+    assert "#58c46c" not in r["palette"]
+
+
+@pytest.mark.parametrize("kwargs", [
+    {"props": {"P": {**PART_PROP, "svg": "<svg/>"}}},
+    {"props": {"P": {k: v for k, v in PART_PROP.items() if k != "foot"}}},
+    {"props": {"P": {**PART_PROP, "foot": [50, 5]}}},
+    {"lighting": {"sun": 1}},
+    {"lighting": {"lights": [{"x": 1, "y": 1, "radius": 1}]}},
+    {"props": {"P": {"svg": "<svg/>", "width": 8, "height": 8, "foot": [1, 1]}}},
+])
+def test_part_prop_and_lighting_refusals(kwargs):
+    with pytest.raises(ValidationFailed):
+        scene_art.compose_scene("scenesc_lit_bad.aseprite", ["."], [], {"base": "#58c46c"},
+                                overwrite=True, **kwargs)
+
+
+def test_map_marks_flat_props_and_cast_shadows():
+    mark = {"map": [".a", "ab"], "legend": {"a": "#204030", "b": "#305040"}, "count": 3}
+    r = scene_art.compose_scene("scenesc_cast.aseprite", ["...", "...", "..."], [],
+                                {"base": "#58c46c", "marks": [mark]},
+                                props={"P": PART_PROP, "Q": {**PART_PROP, "flat": True}}, overwrite=True,
+                                placements=[{"prop": "P", "x": 20, "y": 20}, {"prop": "Q", "x": 34, "y": 34}],
+                                lighting={"cast": {"color": "#8090b0", "fall": [0.4, 0.2]}})
+    assert r["layers"] == ["ground", "props"]
+
+
+@pytest.mark.parametrize("kwargs", [
+    {"base": {"base": "#58c46c", "marks": [{"map": ["ax"], "legend": {"a": "#204030"}, "count": 1}]}},
+    {"props": {"P": {**PART_PROP, "flat": "yes"}}},
+    {"lighting": {"cast": {"fall": [9, 0]}}},
+])
+def test_bad_marks_flags_and_casts_are_refused(kwargs):
+    with pytest.raises(ValidationFailed):
+        scene_art.compose_scene("scenesc_cast_bad.aseprite", ["."], [], overwrite=True,
+                                **{"base": {"base": "#58c46c"}, **kwargs})

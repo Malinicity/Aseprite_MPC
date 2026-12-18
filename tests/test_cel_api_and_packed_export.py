@@ -41,6 +41,7 @@ from aseprite_mcp.tools import (
     tags,
     tilemap,
 )
+from built_once import built_once
 
 CORNERS = {
     (0, 0): "#ff0000ff",
@@ -55,6 +56,7 @@ def _name(request, suffix: str = ".aseprite") -> str:
     return f"cz/{request.node.name}{suffix}"
 
 
+@built_once(lambda request, _suffix: _name(request))
 def _two_layer_sprite(request) -> str:
     """A 4x4 sprite with two full-canvas layers: "under" is red, "over" is blue.
 
@@ -213,6 +215,7 @@ def test_a_zero_frame_number_is_refused_before_launch():
 
 
 # ==================================================================== properties
+@built_once(lambda request, _suffix: _name(request))
 def _metadata_sprite(request) -> str:
     """One sprite carrying all six kinds of object that can hold a property."""
     name = _name(request)
@@ -582,6 +585,7 @@ def test_an_impossible_budget_never_reaches_the_editor(budget):
 
 
 # ================================================================= packed export
+@built_once(lambda request, _suffix: _name(request))
 def _held_pose(request, linked: bool) -> str:
     """Three frames of a 4x4 sprite, the first two showing the same thing.
 

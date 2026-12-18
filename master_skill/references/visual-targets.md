@@ -20,6 +20,86 @@ Es el tipo de contenido que el MCP debe poder producir en conjunto, no una image
 
 Qué implica para el MCP: la unidad de producción es el **pack por bioma** (tileset con autotile + props + 3–4 monstruos + NPC + UI), con tile de 32×32 (y 16×16 para el estilo de las refs 4–5). Un personaje de vista lateral con 2 direcciones ya cubre ese estándar; las 4 vistas del sistema chibi lo superan.
 
+## Objetivo de juego completo: Little Witch in the Woods (2026-12-18)
+
+El usuario pidió que los gráficos, assets y arte del MCP salgan así (Sunny Side Up, Steam 1594940). Se toma como estilo y nivel; no se copian su protagonista, criaturas ni mapas.
+
+Medido sobre las capturas oficiales de la tienda (1920×1080):
+
+| Elemento | Tamaño nativo | Cómo está hecho |
+| --- | --- | --- |
+| Pantalla | **480×270**, ampliada ×4 (rejilla exacta) | ≈ 39 colores cubren el 95 % de una pantalla de bosque |
+| Personaje en el mapa | ≈ 25×33 | cabeza y sombrero ≈ 20 de 33 filas; ojos de 1 px, rubor 2×1; sombra elíptica suave; sin contorno negro uniforme |
+| Retrato de diálogo | ≈ 115×125 | anime, sombreado cel con cambio de matiz, contorno oscuro, sin tramado; atenuado quien no habla |
+| Copa de árbol | ≈ 75×65 | racimos de marcas de hoja en 4–5 tonos, luz arriba a la izquierda, borde festoneado con línea teñida de 1 px; árboles vecinos cambian de matiz (amarillo verdoso / azul verdoso) |
+| Casa | ≈ 100×130 | contorno marrón, 3–4 tonos, sombra de contacto |
+| Cartel / arbusto | ≈ 20×36 / 25×25 | igual que la casa |
+| Suelo | no aplica | base plana, manchas más oscuras, marcas pequeñas; camino de arena de borde irregular **sin contorno ni labio**; hierba alta como frondas curvas sobre una mancha |
+| UI | no aplica | paneles de pergamino con borde de 2 px y tipografía de píxel |
+
+Paleta leída en el bosque (orientativa): suelo `#77c184` / sombra `#6aaf7f`, arena `#e9d891` / `#dcc785`; copas `#84b271 #699a6d #4c7c62 #38564d #65a979`; corteza `#907146 #7f5834 #53402e`.
+
+Receta con el MCP (`compose_sprite_parts`): `grain` con `rows` estampa racimos enteros de hojas, frondas o piedritas, sin cortarlos ni juntarlos (`{"rows": [".AAA.", "AAAAA", "A.A.A"], "every": 26, "on": ["B"]}`); la copa es de 4 polígonos festoneados, cada uno con su plano de luz y de sombra y 2 o 3 motivos distintos; el suelo lleva `outline: false`.
+
+Estado (prueba de 140×108 con personaje propio, árbol, camino y suelo, comparada a ojo a la misma escala): misma familia de color, tamaño y lectura; **no hay paridad**. Falta: hojas con forma propia y más contraste dentro de la copa (hoy se leen como textura repetida), densidad (arbustos, flores, raíces, rocas y props que se superpongan), un personaje con volumen de pelo y pose, retratos de diálogo y UI con tipografía.
+
+## Personajes: sin redondez, como Octopath Traveler (2026-12-18)
+
+El usuario rechazó los personajes redonditos y pidió mirar Octopath Traveler (Square Enix, Steam 921570). Esto manda para personajes; Little Witch sigue mandando para el entorno y la paleta cálida.
+
+Medido en capturas 1920×1080 reconstruyendo la rejilla (la de campo es aproximada, el juego la filtra y la inclina en 3D):
+
+| Sprite | Píxel en pantalla | Tamaño nativo |
+| --- | --- | --- |
+| Aldeano en el mapa | ≈ 3,6 px | ≈ 14×26 |
+| Héroe con armadura en el mapa | ≈ 3,6 px | ≈ 18×33 |
+| Combate (pose en zancada) | ≈ 5,8 px | ≈ 40 filas |
+
+Cómo se logra la silueta angulosa con `compose_sprite_parts` (`rows`):
+
+- Unas 2,5 a 3 cabezas; hombros estrechos; aire entre brazos y cuerpo y entre las piernas.
+- Pelo en mechones con puntas sueltas y un flequillo que cruza la frente; nunca un casco liso.
+- Cejas sobre los ojos, mirada a un lado (3/4), barbilla en punta, boca de 2 px.
+- Al menos una diagonal larga que rompa la caja: bufanda o capa al viento, faldón en punta, arma inclinada.
+- Luz dura desde arriba a la izquierda, lado opuesto claramente oscuro.
+
+**Corrección del usuario (2026-12-18):** la prueba de 44 px salió muy deformada y la quiso más pequeña, como Octopath. Medidas de cuerpo entero en poses de pie (combate): ≈ 32 px de alto, cabeza con pelo 11 a 13 px. Lo que se usa desde entonces:
+
+Cuarta ronda (la tercera, con humanos de 35 px y 13 filas de piernas, también fue rechazada): las proporciones se miden en píxeles de la referencia antes de dibujar. Sprites de la familia Octopath (Champions of the Continent, en la wiki de Fandom, `CotC <nombre> Sprite.png`; el tamaño nativo es un tercio):
+
+| Medida (cuerpo entero de 33 a 34 px) | Filas o píxeles |
+| --- | --- |
+| Cabeza con pelo o sombrero | 10 a 15 filas, unas 15 de ancho (2,5 a 3 cabezas) |
+| Cuello | ninguno: la barbilla pisa los hombros |
+| Torso y faldón | 13 a 17 filas, unas 19 de ancho con brazos |
+| Brazos | doblados, gruesos, puños de 4×4 separados del cuerpo |
+| Piernas y botas visibles | solo 5 a 7 filas, pies muy separados y puntas hacia fuera |
+
+Proporción aprobada por el usuario sobre `Aseprite_MCP_arte/estilo_hd2d/aventurero_v5.aseprite`; el grupo de frente está en `party_v5.aseprite`. Un enano usa unas 28 filas con las mismas reglas y piernas de 4 a 5.
+
+Vista de lado: no es un perfil plano sino un giro de 3/4 (se ven los dos ojos, el torso casi entero, el brazo cercano completo, el lejano medio tapado y los pies a distinta altura). Las tres vistas del grupo están en `party_v5_vistas.aseprite`.
+
+Sombreado por material: cinco tonos (profundo, sombra, base, luz y brillo), no tres. La sombra gira a frío y la luz a cálido; la tela lleva vetas verticales estrechas de luz; hay sombra proyectada bajo el flequillo, el casco, la barbilla y los brazos; la luz entra por arriba a la izquierda en las tres vistas. Se escribe en la rejilla (`get_pixels` en modo mapa y `draw_pixel_map`), sin cambiar la silueta.
+
+Cara (medida en las referencias): el interior es estrecho, unos 6 px entre los bordes de los ojos, con pelo, barba o capucha bajando por los dos lados. Cada ojo es de 2x2: fila de arriba oscura (párpado y ceja en sombra), fila de abajo blanco hacia fuera e iris de color hacia dentro, separados por 2 px de piel. Sin nariz dibujada, boca de 2 px en sombra de piel y barbilla en punta. De 3/4 son el mismo par de ojos desplazado hacia el lado al que mira. La piel es más cálida y oscura que un melocotón claro.
+
+**Brecha medida y cerrada en parte (2026-12-18).** Siete sprites de la misma familia (33 a 44 px) frente a `party_v5`, con la misma medición:
+
+| Medida | Referencia | `party_v5` | Reparto de Arhalies |
+| --- | --- | --- | --- |
+| Píxeles por figura | 362 a 494 | 516 a 639 | 497 a 569 (adultos) |
+| Luminosidad mediana (Oklab) | 0,30 a 0,49 | 0,43 a 0,55 | 0,28 a 0,45 |
+| Borde casi negro | 47 a 87 % | 87 a 100 % | 55 a 65 % |
+| Píxeles sin vecino igual | 45 a 69 % | 13 a 25 % | 36 a 41 % |
+
+Lo que cambió la lectura: contorno teñido en el lado de luz, muchos más tonos oscuros, torso de unos 10 px, pelo en mechones con puntas, un acento de color y una pose propia por personaje. Receta en `characters.md`. Sigue por debajo en densidad de detalle y en masa. `stats.finish` usa estas cifras; perseguir "píxeles sin vecino igual" con un damero sube el número y empeora el dibujo.
+
+Armas: van dibujadas antes del puño, y el puño encima. Espada ≈ 15 px con guarda visible; bastón apenas más alto que la maga; hacha con hoja de 9×7 y mango hasta el suelo; arco ≈ 24 px agarrado por el centro, cuerda del lado del cuerpo y nunca cruzando la cara. De frente y de espalda el arma cambia de lado de la pantalla: es correcto.
+
+Entorno con la misma idea: copas como ramilletes de hojas en punta (11×9) superpuestos de abajo arriba, sobre un plano claro arriba a la izquierda y otro oscuro abajo a la derecha (sin esos planos las luces se ven como lunares); rocas facetadas en 3 tonos; raíces en punta.
+
+Estado: la prueba (`Aseprite_MCP_arte/estilo_hd2d/`) es más grande que un sprite de campo de Octopath, con contorno negro completo y colores más planos. **No hay paridad**; el desenfoque y la iluminación HD-2D son del motor del juego, no del sprite.
+
 ## Lo que comparten (el estilo a reproducir)
 
 - Contorno oscuro y continuo, casi negro con tinte (púrpura o azul), que separa cada masa; en las refs 4–5 se vuelve selectivo y de color.

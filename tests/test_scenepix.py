@@ -219,3 +219,60 @@ def test_pixel_font_draws_and_refuses_unknown_glyphs():
     assert canvas[1, 2, 3] == 255                       # the top bar of the A
     with pytest.raises(ValidationFailed):
         sp.draw_text(canvas, 0, 0, "a@", INK)
+
+
+def test_relight_darkens_to_the_ambient_and_warms_the_pool():
+    flat = np.full((40, 60, 4), 100, np.uint8)
+    flat[..., 3] = 255
+    out = sp.relight(flat, (128, 128, 255), [sp.Light(30, 20, 14, (255, 128, 0))])
+    assert tuple(out[0, 0]) == (50, 50, 100, 255)
+    assert out[20, 30, 0] > 100 and out[20, 30, 0] > out[20, 30, 1]
+    assert (out[..., 3] == 255).all() and (flat[..., :3] == 100).all()
+
+
+def test_choose_palette_keeps_a_small_accent():
+    picture = np.zeros((32, 32, 4), np.uint8)
+    picture[..., 3] = 255
+    picture[..., 1] = np.arange(32)[:, None] + 60
+    picture[4, 4, :3] = (250, 40, 200)
+    chosen = sp.choose_palette([picture], 8)
+    assert len(chosen) == 8 and (250, 40, 200) in chosen
+
+
+def test_a_motif_is_stamped_whole_and_wraps():
+    red = (200, 0, 0)
+    tex = sp.scatter_texture(16, GRASS, [], seed=3, motifs=[([(0, 0, red), (1, 0, red), (0, 1, INK)], 4)])
+    assert (tex[..., :3] == red).all(-1).sum() == 8 and (tex[..., :3] == INK).all(-1).sum() == 4
+
+
+def test_flat_props_join_the_ground_and_standing_ones_cast():
+    box = np.zeros((8, 4, 4), np.uint8)
+    box[...] = (10, 20, 30, 255)
+    base = sp.Terrain(sp.scatter_texture(16, (200, 200, 200), []))
+    props = {"F": sp.Prop(box, (2, 7), flat=True), "S": sp.Prop(box, (2, 7))}
+    ground, standing = sp.compose_scene(["...."], 16, base, {}, props,
+                                        placements=[("F", 8, 12), ("S", 30, 12)],
+                                        cast=sp.Cast((128, 128, 128), (1.0, 0.0)))
+    assert tuple(ground[10, 8, :3]) == (10, 20, 30) and standing[10, 8, 3] == 0
+    assert tuple(ground[12, 35, :3]) == (100, 100, 100) and standing[10, 30, 3] == 255
+
+
+def test_haze_fades_the_far_rows_and_leaves_the_near_ones():
+    base = sp.Terrain(sp.scatter_texture(16, (100, 100, 100), []))
+    haze = sp.Haze((200, 200, 200), near=60, far=10, strength=0.5)
+    ground, _ = sp.compose_scene(["..."] * 5, 16, base, {}, haze=haze)
+    assert tuple(ground[0, 5, :3]) == (150, 150, 150) and tuple(ground[79, 5, :3]) == (100, 100, 100)
+
+
+def test_drift_varies_the_ground_in_five_steps_and_repeats():
+    base = sp.Terrain(sp.scatter_texture(16, (100, 100, 100), []))
+    made = [sp.compose_scene(["." * 12] * 12, 16, base, {}, drift=sp.Drift(48, 0.2, 3))[0] for _ in range(2)]
+    tones = {int(v) for v in made[0][..., 0].ravel()}
+    assert 3 <= len(tones) <= 5 and (made[0] == made[1]).all()
+
+
+def test_a_shaft_lights_only_its_polygon():
+    image = np.full((40, 40, 4), 255, np.uint8)
+    shaft = sp.Light(0, 0, 10, (100, 100, 100), 1.0, ((10, 0), (30, 0), (30, 39), (10, 39)))
+    out = sp.relight(image, (60, 60, 60), [shaft])
+    assert tuple(out[20, 20, :3]) == (160, 160, 160) and tuple(out[20, 2, :3]) == (60, 60, 60)

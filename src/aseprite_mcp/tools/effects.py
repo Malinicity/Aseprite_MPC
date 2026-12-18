@@ -1452,7 +1452,10 @@ def apply_color_curve(
             f"channel is {channel!r}; apply_color_curve moves {', '.join(CURVE_CHANNELS)}. "
             "A palette index is not a tone, so an indexed sprite's pixels are curved "
             "through the colours they resolve to, not through their index.")
-    table = curves.curve_table(points)
+    try:
+        table = curves.curve_table(points)
+    except ValueError as exc:
+        raise ValidationFailed(str(exc)) from exc
     args = {
         "src": lua_path(resolve_path(filename)),
         "layer": layer, "frame": int(frame),

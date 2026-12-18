@@ -36,12 +36,14 @@ import pytest
 from aseprite_mcp.core import indexed
 from aseprite_mcp.core.errors import AsepriteError, ValidationFailed
 from aseprite_mcp.tools import drawing, export, frames, inspect, layers, palette, sprite
+from built_once import built_once
 
 # A four-step water ramp, dark to light, laid down as four repeating rows so every entry
 # in the cycle has the same number of pixels and a rotation is visible in any of them.
 WATER = ["#1b3a5c", "#2b5f8f", "#4a90c2", "#7fc4e8"]
 
 
+@built_once(lambda request, suffix: f"ixc/{request.node.name}{suffix}.aseprite")
 def _pond(request, width: int = 24, height: int = 16, suffix: str = "") -> str:
     """Striped water on one frame of an indexed sprite, palette written by hand.
 

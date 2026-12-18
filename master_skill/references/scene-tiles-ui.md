@@ -47,3 +47,33 @@ Al contar píxeles de la ref 4: el **27 %** es un solo menta, el **16 %** un sol
 - Contra la ref 4 a la misma escala, la escena montada (suelo plano con contornos de color, props y personajes a mano, ogros, panel de inventario con texto, iconos y retrato) está en la misma liga y se lee como escena de juego. Por debajo de la referencia: densidad (más follaje y props), copas con racimos de destellos más ricos, personajes y monstruos más grandes y animados, UI con pips y flechas, retratos de varias caras. Estimación visual propia: en torno a tres cuartos del nivel; no es una medida.
 - Un personaje de 16×24 px dibujado a mano sirve de peón en la escena; los protagonistas de las refs 1 y 3 siguen pendientes.
 - Todo se informa como `TECHNICAL_PASS`; `ART_APPROVED` solo lo da una revisión humana lado a lado.
+
+## Escenas con ambiente
+
+Lo que más cambia una escena en `compose_scene`:
+
+1. **Objetos con `parts` y `materials`** (árboles, ruinas, rocas, héroes), no SVG.
+2. **`lighting`**: un `ambient` frío (por ejemplo `#7f93c8`) y pocas luces cálidas junto a los personajes; una segunda luz tenue de otro color donde esté el misterio.
+3. **`palette: []`** cuando hay `lighting`: la herramienta elige hasta 64 colores de la imagen ya iluminada. Una paleta pensada para el día vuelve marrón el pasto iluminado.
+4. Textura de suelo de 48 a 64 px (`texture_size`), para que no se vea la repetición, con marcas cercanas en tono a la base.
+5. Marco oscuro de árboles arriba y en las esquinas, claro vacío en el centro.
+
+Un pino: de 6 pisos de ramas pintados de abajo arriba, cada uno un `poly` con borde dentado, plano `shift` +1 a la izquierda y -1 a la derecha, sombra del piso de encima y `grain` con motivos cortos en diagonal.
+
+**Punto de partida obligado para un bioma**: `templates/scene-forest-night.json` (bosque) o `templates/scene-desert-altar.json` (desierto). Son llamadas completas a `compose_scene`; solo falta `output`. Cambiar mapa, colocación y colores.
+
+Objetos ya terminados: `{"kit": "ancient-tree"}`; `materials` los recolorea (mismas claves) y `shade` los oscurece para el primer plano. La lista está en la descripción de `compose_scene`. Para un objeto nuevo, tomar como medida el detalle de los del kit. Los avisos de `warnings` (partes planas, escena sin bruma, variación o sombras) se corrigen antes de entregar.
+
+**Nivel de detalle del escenario.** Cada objeto con `surface` (`needles` en pinos, `leaves` en matas, `stone` en sillares, `bark` en troncos):
+
+- Pino: ramas sueltas con `limb` y `needles`, de abajo arriba y de los lados al centro, no pisos enteros de un solo polígono.
+- Muro y pozo: un polígono por sillar, con tono propio.
+- Suelo: marcas con `map` y `legend` (losas, hojas secas, piedras hundidas, ondas de arena), no solo puntos.
+- `lighting.cast` para la sombra de cada objeto; `flat: true` para lo que está tumbado en el suelo.
+- Profundidad: `haze` en las filas de atrás, un desnivel (talud, muralla) que separe fondo y claro, y siluetas oscuras recortadas en las esquinas de delante.
+- Suelo: `drift` para que no se lea como una lámina, caminos de losas puestas una a una y hierba en grupos junto a bordes y raíces, no repartida al azar.
+- Arquitectura única: un muro se dibuja entero, con torre, puerta, ventanas y reboco liso, no como un módulo repetido.
+- Una pieza grande que dé escala (árbol antiguo, torre, altar).
+- El objeto principal se ve entero: nada que lo corte por delante ni se pegue a su borde. Los adornos van a los lados.
+
+Si el motor pone la luz (Light2D en Godot), generar la misma escena sin `lighting`.

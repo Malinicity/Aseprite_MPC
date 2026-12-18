@@ -1,0 +1,40 @@
+{
+ "parts": [
+  {"name": "arm-mark", "x": -3, "y": 11, "rows": [".v.u....", "uv.vu...", "uvvvut..", "tMNMu.no", "uMMNt.oo", ".tMts.nm", ".lnolnnm", ".mnoonml", "..mnmml.", "...ll..."]},
+  {"name": "leg-far", "x": 2, "y": 23, "rows": ["pqpp", "pqqp", "pqpp", "ppqp", ".xyw", ".xxw", "xxyxw", "yxxww", "wwww."], "planes": [{"dots": [[1, 4, 3, 1]], "shift": 1}, {"dots": [[3, 6]], "color": "G"}]},
+  {"name": "leg-near", "x": 6, "y": 24, "rows": [".pqrqp", ".qrqqp", ".qrqpp", ".pqqp.", ".yzxw.", ".yzxw.", "xyzxw.", "zyzxww", "wwwww."], "planes": [{"dots": [[1, 4, 3, 1]], "shift": 1}, {"dots": [[3, 6]], "color": "G"}]},
+  {"name": "body", "x": 3, "y": 14, "rows": ["hlnmhgfgf", "hmnxihgff", "gnmhxihgf", "glhgfxhgf", ".ghihgxgf", ".gihhgfx.", ".GHyxxxzw", "gihhgfwxg", "hihgfhwgf", "hihgffhgf", "ihggf.ggf", "gff...gff"], "planes": [{"rows": ["i........", "........i", ".......H.", ".........", "......H..", ".........", ".........", "...zyx...", "...yGw...", "...xww...", "iihgg.hhg", "........."]}]},
+  {"name": "hood", "x": 2, "y": 12, "rows": [".SRQPRSRQP.", "SRRQPQRSRQP", ".QP..PQRQPP", "......PQPP."]},
+  {"name": "arm-left", "x": 8, "y": 14, "rows": [".onm.", "onnml", "nonml", ".nmnl", "..nml", ".uts.", "uvt..", ".ts.."]},
+  {"name": "head", "x": 0, "y": 0, "rows": [".......d..c.....", "...d.cdd.cdb.b..", "...cdeddcdcbcb..", "..cdeedcdedcbcb.", ".cdeedcbdedcbbba", ".dedecdbcdecbcba", "cdcdbcdcbdcbbcb.", ".bcubcucbcdbbaba", "..EvubEEtcbabb..", "..IvuvIWtubaa...", ".uvvvuuttsbab...", "..svuuttsaa.....", "...uvutss......."], "strands": {"on": "c", "from": [9, 0], "width": 2, "depth": 2}},
+  {"name": "lids", "dots": [[2, 8], [6, 8], [7, 8]], "color": "u"},
+  {"name": "lids", "dots": [[2, 9], [6, 9], [7, 9]], "color": "E"}
+ ],
+ "palette": {
+  "E": "#1c1420",
+  "W": "#f2f0ea",
+  "M": "#241030",
+  "N": "#a566d8",
+  "I": "#3a8794"
+ },
+ "materials": {
+  "stuv": ["#6e3a2e", "#b0683f", "#dd9d66", "#f7d29e"],
+  "wxyz": ["#2c1b1a", "#573425", "#8a5834", "#c0905a"],
+  "GH": ["#a06c28", "#f0cc62"],
+  "abcde": ["#2a1a1c", "#4d3026", "#7a5034", "#a87a4c", "#d6b482"],
+  "lmno": ["#564c46", "#8f846e", "#cabf9f", "#f1ecd4"],
+  "fghi": ["#1b2330", "#2b3f50", "#46667a", "#7ba0ae"],
+  "pqr": ["#2a2630", "#4b424c", "#786a6c"],
+  "PQRS": ["#5a3520", "#94602c", "#c69242", "#ecc878"]
+ },
+ "width": 46,
+ "height": 46,
+ "offset": [15, 7],
+ "ink": "#17131c",
+ "outline_style": "material",
+ "contact_shadow": true,
+ "animations": {
+  "idle": [{"duration": 260, "hide": ["lids"]}, {"duration": 200, "move": {"hood": [0, 1], "head": [0, 1], "lids": [0, 1]}, "hide": ["lids"]}, {"duration": 260, "move": {"arm-mark": [0, 1], "body": [0, 1], "hood": [0, 1], "arm-left": [0, 1], "head": [0, 1], "lids": [0, 1]}, "hide": ["lids"]}, {"duration": 200, "move": {"arm-mark": [0, 1], "body": [0, 1], "hood": [0, 1], "arm-left": [0, 1], "head": [0, 1], "lids": [0, 1]}, "hide": ["lids"]}, {"duration": 220, "move": {"hood": [0, 1], "head": [0, 1], "lids": [0, 1]}, "hide": ["lids"]}, {"duration": 200, "hide": ["lids"]}, {"duration": 90}, {"duration": 340, "hide": ["lids"]}],
+  "walk": [{"duration": 100, "move": {"arm-mark": [0, 1], "body": [0, 1], "hood": [0, 1], "arm-left": [0, 1], "head": [0, 1], "lids": [0, 1], "leg-near": [-1, 0], "leg-far": [1, 0]}, "lean": {"arm-left": 2, "leg-near": -3, "leg-far": 3}, "hide": ["lids"]}, {"duration": 100, "move": {"arm-mark": [0, 1], "body": [0, 1], "hood": [0, 1], "arm-left": [0, 1], "head": [0, 1], "lids": [0, 1], "leg-near": [-1, 0], "leg-far": [1, -2]}, "lean": {"arm-left": 2, "leg-near": -2, "leg-far": 2}, "hide": ["lids"]}, {"duration": 100, "move": {"leg-far": [0, -2]}, "hide": ["lids"]}, {"duration": 100, "move": {"arm-mark": [0, 1], "leg-near": [1, 0], "leg-far": [-1, -1]}, "lean": {"arm-left": -2, "leg-near": 2, "leg-far": -2}, "hide": ["lids"]}, {"duration": 100, "move": {"arm-mark": [0, 1], "body": [0, 1], "hood": [0, 1], "arm-left": [0, 1], "head": [0, 1], "lids": [0, 1], "leg-near": [1, 0], "leg-far": [-1, 0]}, "lean": {"arm-left": -2, "leg-near": 3, "leg-far": -3}, "hide": ["lids"]}, {"duration": 100, "move": {"arm-mark": [0, 1], "body": [0, 1], "hood": [0, 1], "arm-left": [0, 1], "head": [0, 1], "lids": [0, 1], "leg-near": [1, -2], "leg-far": [-1, 0]}, "lean": {"arm-left": -2, "leg-near": 2, "leg-far": -2}, "hide": ["lids"]}, {"duration": 100, "move": {"leg-near": [0, -2]}, "hide": ["lids"]}, {"duration": 100, "move": {"arm-mark": [0, 1], "leg-near": [-1, -1], "leg-far": [1, 0]}, "lean": {"arm-left": 2, "leg-near": -2, "leg-far": 2}, "hide": ["lids"]}]
+ }
+}

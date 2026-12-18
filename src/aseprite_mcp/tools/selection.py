@@ -36,7 +36,7 @@ from pathlib import Path
 
 from ..app import mcp
 from ..core.errors import ValidationFailed
-from ..core.limits import MAX_PIXEL_LIST_LENGTH, check_list_length, check_region_size
+from ..core.limits import MAX_PIXEL_LIST_LENGTH, check_entries, check_list_length, check_region_size
 from ..core.paths import selection_sidecar
 from ..core.runner import run_lua
 from .common import lua_path, parse_color, resolve_path
@@ -128,7 +128,7 @@ def select_region(
         "shape": shape,
         "mode": mode,
         "x": int(x), "y": int(y), "width": width, "height": height,
-        "points": [{"x": int(p["x"]), "y": int(p["y"])} for p in (points or [])],
+        "points": check_entries("points", points or [], ("x", "y")),
         # This tool defines the selection, so it must not be scoped by the one it is
         # replacing. add/subtract/intersect read the current selection explicitly below.
         "use_selection": False,

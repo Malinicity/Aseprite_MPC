@@ -25,8 +25,10 @@ from aseprite_mcp.tools import (
     selection,
     sprite,
 )
+from built_once import built_once
 
 
+@built_once(lambda request, suffix: f"diff/{request.node.name}{suffix}.aseprite")
 def _two_frames(request, size: int = 16, suffix: str = "") -> str:
     """One sprite, two identical frames holding a solid block."""
     name = f"diff/{request.node.name}{suffix}.aseprite"

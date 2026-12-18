@@ -1,0 +1,40 @@
+{
+ "parts": [
+  {"name": "leg-far", "x": 8, "y": 29, "rows": ["xyw.", "xyxw", "wwww"]},
+  {"name": "leg-near", "x": 3, "y": 29, "rows": [".yxw", "yzxw", "wwww"]},
+  {"name": "body", "x": 1, "y": 12, "rows": ["...nmuvmm...", "..onmvumnm..", "..nihmnhgf..", "..mihgmhgf..", "...ihgfgg...", "...hgGfgf...", "..wyxyxxww..", "..SRnomRQP..", ".RSRnomRQQP.", ".STRnomQRQP.", "RSTQnonmRQQP", "RSRQnonmRRQP", "STRQRnmRSRQP", "STRPRSQRSRQP", "SRQPSTQQSRQP", "RSQPSSRPRSQP", "HGGPGHGQGGGP", ".QQPPQPPQPP."], "planes": [{"rows": ["............", "....H..o....", "..i..oo..f..", "..i.o..o.f..", "....oo......", "....n.n.....", "............", "....o..l....", "....P..P....", "...o.PP.l...", ".S..o..l..Q.", ".S..onnl..Q.", ".S.........P", "S..R....Q..P", "............", "TQSQTQSQRQRP", "............", "............"]}]},
+  {"name": "arm-hip", "x": 10, "y": 13, "rows": ["mnm..", "nonm.", ".mnnl", "..mnl", "..lml", ".stu.", ".tvu.", "tus.."]},
+  {"name": "knife", "x": -2, "y": 9, "rows": ["9.", "98", "98", "97", "98", "87", "87", "xw"]},
+  {"name": "arm-knife", "x": -3, "y": 13, "rows": ["....onm", "....onm", "..lonml", ".tunml.", "uvuml..", "tvut...", ".ts...."]},
+  {"name": "head", "x": 0, "y": 0, "rows": [".........bcb....", "........bcdcb..b", "...bcdcbacbba.b.", "..cddedcbSQbba..", ".cdedcddcbbbcba.", ".cdcdcbcdcbbcba.", ".dcbcdcbcbcbbab.", "bcbuccuvbcubbaa.", ".cbEEvvuEEtba.a.", "cb.uWIvuIWtaba..", ".c.tvvvvuuts.a..", "..a.uvssuts.....", ".....uvuts......"], "strands": {"on": "c", "from": [7, -1], "width": 2, "depth": 2}},
+  {"name": "lids", "dots": [[3, 8], [4, 8], [8, 8], [9, 8]], "color": "u"},
+  {"name": "lids", "dots": [[4, 9], [5, 9], [8, 9], [9, 9]], "color": "E"}
+ ],
+ "palette": {
+  "E": "#1c1420",
+  "W": "#f2f0ea",
+  "M": "#241030",
+  "N": "#a566d8",
+  "I": "#6b4a2c"
+ },
+ "materials": {
+  "stuv": ["#6e3a2e", "#b0683f", "#dd9d66", "#f7d29e"],
+  "wxyz": ["#2c1b1a", "#573425", "#8a5834", "#c0905a"],
+  "GH": ["#a06c28", "#f0cc62"],
+  "abcde": ["#1b1318", "#32211f", "#513630", "#7a5548", "#a87f66"],
+  "lmno": ["#564c46", "#8f846e", "#cabf9f", "#f1ecd4"],
+  "fghi": ["#221a2a", "#3a2c42", "#5a4460", "#866c86"],
+  "PQRST": ["#3e1c20", "#6b2f2a", "#994a34", "#c47448", "#e6a871"],
+  "789": ["#4b5566", "#8c9cae", "#e6eef2"]
+ },
+ "width": 46,
+ "height": 46,
+ "offset": [15, 7],
+ "ink": "#17131c",
+ "outline_style": "material",
+ "contact_shadow": true,
+ "animations": {
+  "idle": [{"duration": 260, "hide": ["lids"]}, {"duration": 200, "move": {"head": [0, 1], "lids": [0, 1]}, "hide": ["lids"]}, {"duration": 260, "move": {"body": [0, 1], "arm-hip": [0, 1], "knife": [0, 1], "arm-knife": [0, 1], "head": [0, 1], "lids": [0, 1]}, "hide": ["lids"]}, {"duration": 200, "move": {"body": [0, 1], "arm-hip": [0, 1], "knife": [0, 1], "arm-knife": [0, 1], "head": [0, 1], "lids": [0, 1]}, "hide": ["lids"]}, {"duration": 220, "move": {"head": [0, 1], "lids": [0, 1]}, "hide": ["lids"]}, {"duration": 200, "hide": ["lids"]}, {"duration": 90}, {"duration": 340, "hide": ["lids"]}],
+  "walk": [{"duration": 100, "move": {"body": [0, 1], "arm-hip": [0, 0], "knife": [0, 1], "arm-knife": [0, 1], "head": [0, 1], "lids": [0, 1]}, "lean": {"body": 1}, "hide": ["lids"]}, {"duration": 100, "move": {"body": [0, 1], "arm-hip": [0, 0], "knife": [0, 1], "arm-knife": [0, 1], "head": [0, 1], "lids": [0, 1], "leg-far": [0, -1]}, "lean": {"body": 1}, "hide": ["lids"]}, {"duration": 100, "move": {"leg-far": [0, -2], "arm-hip": [0, 0]}, "hide": ["lids"]}, {"duration": 100, "move": {"knife": [0, 1], "arm-knife": [0, 1], "leg-far": [0, -1], "arm-hip": [0, 0]}, "lean": {"body": -1}, "hide": ["lids"]}, {"duration": 100, "move": {"body": [0, 1], "arm-hip": [0, 1], "knife": [0, 1], "arm-knife": [0, 1], "head": [0, 1], "lids": [0, 1]}, "lean": {"body": -1}, "hide": ["lids"]}, {"duration": 100, "move": {"body": [0, 1], "arm-hip": [0, 1], "knife": [0, 1], "arm-knife": [0, 1], "head": [0, 1], "lids": [0, 1], "leg-near": [0, -1]}, "lean": {"body": -1}, "hide": ["lids"]}, {"duration": 100, "move": {"leg-near": [0, -2], "arm-hip": [0, 0]}, "hide": ["lids"]}, {"duration": 100, "move": {"knife": [0, 1], "arm-knife": [0, 1], "leg-near": [0, -1], "arm-hip": [0, -1]}, "lean": {"body": 1}, "hide": ["lids"]}]
+ }
+}

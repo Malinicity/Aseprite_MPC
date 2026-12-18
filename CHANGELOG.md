@@ -6,6 +6,50 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added
+
+- `compose_sprite_parts`: `grain` also takes `rows`, a small motif (up to 16 x 16) stamped
+  whole inside a part and never touching another copy (leaf clusters, grass tufts, bricks).
+- `compose_sprite_parts`: `materials` (a hue-shifted ramp per material from one base colour),
+  `outline_style="material"` (tinted line on the lit side, ink on the shadow side),
+  `contact_shadow`, and `stats.finish`, which compares a 31 to 48 px character with numbers
+  measured on finished sprites and says what to fix.
+- `compose_sprite_parts`: `strands` combs hair and cloth into locks and folds, `planes` take
+  `shift` (tones along the material ramp), and `stats.finish` reports `woven`, the share of
+  alternating pixels that read as knitting.
+- `compose_sprite_parts`: `surface` models a part as stone, crystal, bark, leaves, needles, fur,
+  scales or a smooth mass with the tones of its material; `limb` draws tapering curved members;
+  animation frames take `lean`, which slants a part group from its top row.
+- `compose_scene`: a kit of 51 finished props ({"kit": "ancient-tree"}), recoloured with `materials`
+  and darkened with `shade`; two complete scenes, three animated monsters and two characters ship
+  as templates in the MasterSkill. Both composers warn about large parts of one flat tone, and
+  `compose_scene` about large scenes without haze, drift or cast shadows.
+- `compose_scene`: `lighting` takes `haze` (air between the viewer and the back rows), `drift`
+  (broad light and dark areas over the ground) and lights with a `poly` (shafts). Up to 64 props
+  and 1000 placements.
+- The test suite runs in parallel (`pytest-xdist`, `-n auto --dist worksteal`); `-n 0` turns it off.
+- `compose_scene`: ground marks can be small drawings (`map` and `legend`), props can lie `flat`
+  on the ground, and `lighting.cast` lays the silhouette of every standing prop as a shadow. An
+  automatic palette keeps a share for the props, so a large ground no longer takes their colours.
+- `compose_scene`: props can be built from `parts` with materials (the route of
+  `compose_sprite_parts`), `lighting` bakes an ambient colour and pools of light, and an empty
+  `palette` lets the tool choose up to 64 colours from the finished picture.
+- Little Witch in the Woods measurements in the visual targets guide.
+
+### Fixed
+
+- `draw_curve` and `draw_polyline` refuse paths of absurd length instead of running until the timeout.
+- `draw_pixels`, `draw_polyline`, `draw_brush`, `draw_symmetric_pixels` and `set_tiles` name the
+  malformed entry instead of raising a bare `KeyError`; `apply_color_curve` refuses bad points the
+  same way as every other tool.
+- `create_tilemap_layer` puts the new layer on top of the stack.
+- `mirror_layer`, `import_reference_sequence`, `create_tilemap_layer`, `select_region`,
+  `paint_tile_pixels`, `add_slice`, `set_slice` and `draw_text` refuse impossible sizes, entries and
+  font files with a clear message instead of a timeout or a raw error.
+- The full test suite runs in parallel and builds each starter sprite once: about 2 minutes, where
+  it took more than 14.
+- `image_to_pixel_art` says when `remove_background` cleared a one-colour picture.
+
 ### Removed
 
 The server registers **166 tools** (it was 191). Entries below that give a count, or name a

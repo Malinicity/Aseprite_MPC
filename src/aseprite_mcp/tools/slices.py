@@ -60,6 +60,12 @@ validation instead, so the leniency costs no portability.
 """
 
 
+def _check_size(width: int, height: int) -> None:
+    """Aseprite makes a slice without bounds from an empty rectangle."""
+    if int(width) < 1 or int(height) < 1:
+        raise ValidationFailed(f"a slice needs width and height of at least 1, got {width}x{height}")
+
+
 @mcp.tool()
 def add_slice(
     filename: str,
@@ -88,6 +94,7 @@ def add_slice(
             JSON-encoded, so {"type": "hitbox", "id": "body"} round-trips through
             export_slice_metadata, which derives the slice's type and id from it.
     """
+    _check_size(width, height)
     center = None
     if None not in (center_x, center_y, center_width, center_height):
         center = {"x": int(center_x), "y": int(center_y),
@@ -138,6 +145,7 @@ def set_slice(
     """
     bounds = None
     if None not in (x, y, width, height):
+        _check_size(width, height)
         bounds = {"x": int(x), "y": int(y), "width": int(width), "height": int(height)}
     args = {
         "src": lua_path(resolve_path(filename)),

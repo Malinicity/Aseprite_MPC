@@ -6,7 +6,7 @@ import json
 
 import pytest
 
-from aseprite_mcp.core import partpix
+from aseprite_mcp.core import finish, partpix, ramps
 from aseprite_mcp.core.errors import ValidationFailed
 from aseprite_mcp.core.skill_data import skill_root
 
@@ -130,6 +130,44 @@ def test_grain_is_repeatable_sparse_and_never_side_by_side() -> None:
     assert set(_flat(none).values()) == {GREEN}
 
 
+def _blobs(cells: set) -> list[set]:
+    """Groups of pixels that touch, diagonals included."""
+    left, out = set(cells), []
+    while left:
+        stack, blob = [left.pop()], set()
+        while stack:
+            x, y = stack.pop()
+            blob.add((x, y))
+            near = {(x + i, y + j) for i in (-1, 0, 1) for j in (-1, 0, 1)} & left
+            left -= near
+            stack.extend(near)
+        out.append(blob)
+    return out
+
+
+def test_a_grain_motif_is_stamped_whole_repeatable_and_apart() -> None:
+    part = {"rows": ["a" * 30] * 24, "outline": False,
+            "grain": {"rows": ["bb", ".b"], "every": 6, "seed": 2}}
+    first = _flat(partpix.compose([part], 32, 26, PAL))
+    assert first == _flat(partpix.compose([part], 32, 26, PAL))
+    copies = _blobs({k for k, c in first.items() if c == LIGHT})
+    assert len(copies) >= 8
+    for blob in copies:
+        x, y = min(blob)
+        assert blob == {(x, y), (x + 1, y), (x + 1, y + 1)}, "a motif was cut or merged"
+
+
+def test_a_grain_motif_keeps_its_tones_and_stays_on_the_tone_it_names() -> None:
+    palette = {**PAL, "c": "#102030"}
+    part = {"rows": ["a" * 12 + "b" * 12] * 16, "outline": False,
+            "grain": {"rows": ["cb"], "every": 3, "on": ["a"]}}
+    pixels = _flat(partpix.compose([part], 30, 20, palette))
+    dark = {k for k, c in pixels.items() if c == (16, 32, 48)}
+    assert dark and all(x < 12 for x, _ in dark)
+    assert all(pixels[(x + 1, y)] == LIGHT for x, y in dark), "the second tone of the motif"
+    assert set(pixels) == {(x, y) for x in range(24) for y in range(16)}, "left its part"
+
+
 def test_a_coloured_line_and_a_keyline_keep_black_outside() -> None:
     parts = [{"name": "torso", "x": 1, "y": 1, "rows": ["aaaa"] * 4},
              {"name": "arm", "x": 3, "y": 2, "rows": ["aaaa"] * 2, "outline": "b"}]
@@ -149,6 +187,10 @@ def test_a_coloured_line_and_a_keyline_keep_black_outside() -> None:
     {"rows": ["a"], "grain": {"color": "a", "every": 1}},
     {"rows": ["a"], "grain": {"color": "a", "on": ["z"]}},
     {"rows": ["a"], "grain": {"size": 2}},
+    {"rows": ["a"], "grain": {"rows": ["z"]}},
+    {"rows": ["a"], "grain": {"rows": []}},
+    {"rows": ["a"], "grain": {"rows": ["a"], "color": "a"}},
+    {"rows": ["a"], "grain": {"rows": ["." ]}},
 ])
 def test_bad_planes_lines_and_grain_are_refused(part: dict) -> None:
     with pytest.raises(ValidationFailed):
@@ -221,3 +263,149 @@ def test_the_keyline_follows_every_frame() -> None:
 def test_bad_animations_are_refused(animations: dict) -> None:
     with pytest.raises(ValidationFailed):
         _animate(animations)
+
+
+# --- materials, coloured outlines, contact shadows and the finish report
+
+
+def _tone(colour) -> float:
+    return ramps.to_oklab(colour)[0]
+
+
+def test_a_material_gives_its_keys_a_ramp_from_dark_to_light_with_shifted_hue() -> None:
+    table = partpix.material_colours({"12345": "#3f6fa0"})
+    tones = [table.colours[k] for k in "12345"]
+    assert [_tone(c) for c in tones] == sorted(_tone(c) for c in tones)
+    assert (63, 111, 160) in tones
+    # blue minus red, relative to lightness: the light end is warmer than the dark end
+    assert ramps.to_oklab(tones[-1])[2] > ramps.to_oklab(tones[2])[2]
+    assert _tone(table.lines["3"]) < 0.3
+
+
+def test_a_material_can_list_its_own_colours() -> None:
+    table = partpix.material_colours({"ab": ["#102030", "#8090a0"]})
+    assert table.colours == {"a": (16, 32, 48), "b": (128, 144, 160)}
+
+
+@pytest.mark.parametrize("bad", [{"": "#ffffff"}, {"aa": "#ffffff"}, {"a.": "#ffffff"}, {"ab": ["#ffffff"]},
+                                 {"ab": "#fff000", "bc": "#000fff"}, [], {"ab": 3}, {"k1": "#ffffff"}])
+def test_bad_materials_are_refused(bad) -> None:
+    with pytest.raises(ValidationFailed):
+        partpix.compose([{"rows": ["a"], "x": 2, "y": 2}], 8, 8, {"a": "#445566"}, materials=bad)
+
+
+def test_a_material_key_may_not_repeat_a_palette_key() -> None:
+    with pytest.raises(ValidationFailed):
+        partpix.compose([{"rows": ["a"], "x": 2, "y": 2}], 8, 8, PAL, materials={"ab": "#445566"})
+
+
+@pytest.mark.parametrize("keyline", [False, True])
+def test_material_outlines_are_tinted_on_the_lit_side_and_ink_on_the_other(keyline) -> None:
+    art = partpix.compose([{"x": 3, "y": 3, "rows": ["333"] * 3}], 10, 10, {}, keyline=keyline,
+                          materials={"12345": "#3f6fa0"}, outline_style="material")
+    pixels = _flat(art)
+    line = partpix.material_colours({"12345": "#3f6fa0"}).lines["3"]
+    assert line != INK
+    assert pixels[(2, 4)] == pixels[(4, 2)] == line
+    assert pixels[(6, 4)] == pixels[(4, 6)] == INK
+
+
+def test_a_part_darkens_the_material_under_it_by_one_tone() -> None:
+    parts = [{"name": "torso", "x": 2, "y": 2, "rows": ["33333333"] * 8},
+             {"name": "arm", "x": 4, "y": 3, "rows": ["44", "44"]}]
+    materials = {"12345": "#3f6fa0"}
+    colours = partpix.material_colours(materials).colours
+    plain = _flat(partpix.compose(parts, 14, 14, {}, materials=materials))
+    cast = _flat(partpix.compose(parts, 14, 14, {}, materials=materials, contact_shadow=True))
+    changed = {k for k in plain if plain[k] != cast[k]}
+    assert changed and all(plain[k] == colours["3"] and cast[k] == colours["2"] for k in changed)
+    assert all(y >= 5 for _, y in changed)
+
+
+def test_the_finish_report_tells_a_flat_figure_from_a_worked_one() -> None:
+    flat = {(x, y): LIGHT for x in range(20) for y in range(33)}
+    report = finish.report(flat)
+    assert report["height"] == 33 and report["outside"]
+    assert any("placed" in line for line in report["fix"])
+    assert finish.report({(0, 0): LIGHT})["fix"] == []          # too small to be judged
+
+
+def test_compose_reports_the_finish() -> None:
+    art = partpix.compose([{"x": 2, "y": 2, "rows": ["a" * 18] * 32}], 24, 38, PAL)
+    assert art.stats["finish"]["fix"]
+
+
+HAIR = {"abcde": "#7a5034"}
+WOVEN = ["bdbdbdbd", "dbdbdbdb"] * 4
+
+
+def _combed(part):
+    return partpix.compose([part], 16, 16, {}, materials=HAIR, offset=(3, 3))
+
+
+def test_strands_turn_a_woven_fill_into_clusters_inside_the_same_shape():
+    plain = _combed({"rows": WOVEN})
+    combed = _combed({"rows": WOVEN, "strands": {"on": "c", "from": [4, -2]}})
+    assert set(plain.flatten()) == set(combed.flatten())
+    assert combed.stats["finish"]["woven"] < plain.stats["finish"]["woven"] / 3
+    assert _combed({"rows": WOVEN, "strands": {"on": "c", "from": [4, -2]}}).flatten() == combed.flatten()
+
+
+def test_a_plane_shift_moves_tones_along_the_ramp_and_stops_at_its_ends():
+    tones = partpix.material_colours(HAIR).colours
+    art = _combed({"rows": ["ccc"], "planes": [{"dots": [[0, 0]], "shift": 1},
+                                              {"dots": [[1, 0]], "shift": -8}]}).flatten()
+    assert [art[(x, 3)] for x in (3, 4, 5)] == [tones["d"], tones["a"], tones["c"]]
+
+
+@pytest.mark.parametrize("extra", [
+    {"strands": {"on": "z", "from": [0, 0]}},
+    {"strands": {"on": "c"}},
+    {"strands": {"on": "c", "from": [0, 0], "angle": 3}},
+    {"planes": [{"dots": [[0, 0]], "shift": 1, "color": "c"}]},
+    {"planes": [{"rows": ["c"], "shift": 1}]},
+])
+def test_bad_strands_and_shifts_are_refused(extra):
+    with pytest.raises(ValidationFailed):
+        _combed({"rows": ["ccc"], **extra})
+
+
+_RAMP = {"1234": ["#101820", "#304050", "#607080", "#a0b0c0"]}
+
+
+@pytest.mark.parametrize("kind", ["stone", "crystal", "bark", "fur", "scales", "leaves", "needles", "smooth"])
+def test_a_surface_models_a_part_with_the_tones_of_its_ramp(kind) -> None:
+    part = {"poly": [[0, 0], [20, 0], [20, 20], [0, 20]], "color": "3", "surface": {"kind": kind, "seed": 2}}
+    art = partpix.compose([part], 24, 24, {}, materials=_RAMP, offset=(2, 2))
+    again = partpix.compose([part], 24, 24, {}, materials=_RAMP, offset=(2, 2))
+    ramp = {(16, 24, 32), (48, 64, 80), (96, 112, 128), (160, 176, 192)}
+    assert len(set(_flat(art).values()) & ramp) >= 3
+    assert _flat(art) == _flat(again)
+
+
+def test_a_limb_tapers_along_its_path() -> None:
+    art = partpix.compose([{"limb": [[4, 10], [30, 10]], "widths": [9, 1], "color": "a", "outline": False}],
+                          36, 20, PAL)
+    tall = {x: sum(1 for k in _flat(art) if k[0] == x) for x in (6, 28)}
+    assert tall[6] >= 7 and tall[28] <= 3
+
+
+@pytest.mark.parametrize("part", [
+    {"rows": ["33"], "surface": {"kind": "lava"}},
+    {"rows": ["33"], "surface": {"kind": "stone", "size": 0}},
+    {"rows": ["33"], "surface": "stone"},
+    {"limb": [[0, 0]], "widths": [3], "color": "3"},
+    {"limb": [[0, 0], [5, 5]], "widths": [0], "color": "3"},
+])
+def test_bad_surfaces_and_limbs_are_refused(part) -> None:
+    with pytest.raises(ValidationFailed):
+        partpix.compose([part], 16, 16, {}, materials=_RAMP)
+
+
+def test_a_leaned_group_keeps_its_top_row_and_moves_its_bottom_row() -> None:
+    parts = [{"name": "arm", "x": 8, "y": 2, "rows": ["a"] * 5}, {"x": 8, "y": 7, "rows": ["b"] * 4}]
+    anim = partpix.animate(parts, 20, 20, PAL, {"walk": [{}, {"lean": {"arm": 3}}]})
+    pixels = _flat(anim.frames[1][1])
+    assert pixels[(8, 2)] == GREEN and pixels[(11, 10)] == LIGHT
+    with pytest.raises(ValidationFailed):
+        partpix.animate(parts, 20, 20, PAL, {"walk": [{"lean": {"arm": 1.5}}]})

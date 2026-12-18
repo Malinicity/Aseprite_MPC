@@ -19,11 +19,13 @@ import pytest
 from aseprite_mcp.core.errors import ValidationFailed
 from aseprite_mcp.tools import animation, drawing, inspect, sprite
 from aseprite_mcp.tools import frames as frame_tools
+from built_once import built_once
 
 W = H = 40
 FILL, LINE = "#c84050", "#5a1020"
 
 
+@built_once()
 def _ball(name: str, *, cy: int = 24, frames: int = 1) -> str:
     """A two-colour disc resting with its bottom edge well inside the canvas."""
     sprite.create_sprite(name, W, H, overwrite=True)

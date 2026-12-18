@@ -19,6 +19,7 @@ from aseprite_mcp.core.errors import ValidationFailed
 from aseprite_mcp.core.runner import run_lua
 from aseprite_mcp.tools import drawing, effects, inspect, selection, sprite
 from aseprite_mcp.tools.common import lua_path, resolve_path
+from built_once import built_once
 
 LIFT = [[0, 0], [128, 192], [255, 255]]
 ORB = ["#17145d", "#283aa7", "#5a7fd4", "#a6c4e6", "#f0f7fb"]
@@ -94,6 +95,7 @@ def test_more_control_points_than_tones_is_refused():
 # --- the pass, against Aseprite ------------------------------------------------------
 
 
+@built_once()
 def _orb(name: str) -> str:
     """The showcase orb's five colours, as a strip: one pixel per colour."""
     sprite.create_sprite(name, len(ORB), 1, overwrite=True)

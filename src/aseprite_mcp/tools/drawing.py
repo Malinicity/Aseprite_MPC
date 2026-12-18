@@ -16,7 +16,9 @@ from ..core.limits import (
     MAX_CURVE_STEPS,
     MAX_PIXEL_LIST_LENGTH,
     check_count,
+    check_entries,
     check_list_length,
+    check_path_length,
 )
 from ..core.models import FRAME_GUARD_LUA
 from ..core.runner import run_lua
@@ -172,11 +174,8 @@ def draw_pixels(
     check_list_length("pixels", pixels, MAX_PIXEL_LIST_LENGTH)
     default = parse_color(color) if color else None
     lua_pixels = []
-    for p in pixels:
-        x = int(p["x"])
-        y = int(p["y"])
+    for p, item in zip(pixels, check_entries("pixels", pixels, ("x", "y")), strict=True):
         c = p.get("color")
-        item = {"x": x, "y": y}
         if c is not None:
             item["c"] = parse_color(c)
         elif default is None:
@@ -349,7 +348,8 @@ def draw_polyline(
     if len(points) < 2:
         raise ValidationFailed("Need at least 2 points.")
     check_list_length("points", points, MAX_PIXEL_LIST_LENGTH)
-    pts = [{"x": int(p["x"]), "y": int(p["y"])} for p in points]
+    pts = check_entries("points", points, ("x", "y"))
+    check_path_length("points", [(p["x"], p["y"]) for p in (pts + pts[:1] if closed else pts)])
     args = {
         "src": lua_path(resolve_path(filename)),
         "layer": layer,
@@ -405,6 +405,7 @@ def draw_curve(
         "steps", max(2, int(steps)), MAX_CURVE_STEPS, minimum=2,
         remedy="Steps beyond the curve's length in pixels add no detail.",
     )
+    check_path_length("the curve", [(int(x0), int(y0)), (int(control_x), int(control_y)), (int(x1), int(y1))])
     args = {
         "src": lua_path(resolve_path(filename)),
         "layer": layer, "frame": int(frame),

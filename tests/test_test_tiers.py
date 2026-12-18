@@ -42,7 +42,8 @@ def _scratch_suite(tmp_path: Path, files: dict[str, str]) -> Path:
     """A throwaway suite that uses the real conftest, so the run is the real gate."""
     tests = tmp_path / "tests"
     tests.mkdir()
-    shutil.copy(TESTS / "conftest.py", tests / "conftest.py")
+    for name in ("conftest.py", "built_once.py"):
+        shutil.copy(TESTS / name, tests / name)
     (tmp_path / "pytest.ini").write_text(
         "[pytest]\naddopts = -q\nmarkers =\n    pure: needs no Aseprite\n", encoding="utf-8")
     for name, body in files.items():

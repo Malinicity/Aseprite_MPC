@@ -6,6 +6,7 @@ from aseprite_mcp.core.errors import AsepriteError, ValidationFailed
 from aseprite_mcp.core.runner import LuaToolError
 from aseprite_mcp.tools import batch, cels, drawing, frames, inspect, layers, sprite, tags
 from aseprite_mcp.tools.common import resolve_path
+from built_once import built_once
 
 
 def test_dry_run_does_not_touch_file_and_returns_plan():
@@ -243,6 +244,7 @@ def test_standalone_tools_still_accept_a_valid_frame():
 # that gap, and above all that adding them did not cost atomicity.
 
 
+@built_once()
 def _animated(name: str, frames_wanted: int = 8):
     sprite.create_sprite(name, 32, 32)
     drawing.draw_ellipse(name, 8, 8, 3, 3, "#ff4040", filled=True)

@@ -4547,6 +4547,10 @@ How to draw with it, learned from measured results:
     black line around every block reads as a jointed toy.
   * One light over the whole figure: the head and shoulders brighter, legs and far
     limbs a tone darker. Muted colours, big flat planes of light, then `grain`.
+  * For RPG characters of about 34 px set `materials`, `outline_style="material"` and
+    `contact_shadow=True`, and read `stats.finish`: it compares the figure with numbers
+    measured on finished sprites and says what to fix. Inside every band is necessary,
+    never enough: look at it beside a reference.
   * Look with render_preview, move rows or parts, build again with overwrite.
   * To animate, pass `animations`: the same parts, moved by group, one frame per entry.
     Idle: chest, arms and head down 1 px and back over 4 frames of about 180 ms, legs
@@ -4561,12 +4565,31 @@ Args:
           `poly`: [[x,y], ...] a filled polygon with `color` (3 to 64 corners);
           `line`: [[x,y], ...] a thick stroke (bones, blades, straps) with `color` and
               `width` (1 to 16);
+          `limb`: [[x,y], ...] a smooth curve with `color` and `widths` (1 to 48 each, start
+              to end) that tapers along it: arms, roots, tails, branches, horns;
           `dots`: [[x,y] or [x,y,w,h], ...] pixels or small blocks with `color`.
         `outline` (default true for rows, poly and line, false for dots) draws the
         line around it: true for the ink, or a palette key for a coloured line.
         `planes`: list of shapes (same forms, coordinates relative to the part) that
         repaint light and shade inside the part and never leave it.
-        `grain`: {`color`, `every`, `on`, `seed`} or a list of them: single pixels of
+        A plane may take `shift` (-8 to 8) instead of `color`: it moves whatever material is
+        there that many tones along its ramp (needs `materials`).
+        `surface`: {`kind`, `size` (2 to 32, default 6), `bevel` (1 to 24, how far the
+        edge rounds, default 4), `seed`, `flow` [x, y], `tone`, `contrast` (20 to 250)}:
+        models the whole part with its material ramp, lit from the upper left, the drawn
+        key being the middle tone. Kinds: stone, crystal, bark, leaves, needles, fur,
+        scales, smooth. Use it on every mass of a monster, tree, wall or rock, many
+        small parts rather than one large one; flat polygons look unfinished next to a
+        character. Keep faces and emblems as hand-placed rows.
+        `strands`: {`on`, `from`: [x, y], `width`, `depth`, `seed`} or a list: combs the
+        material that holds key `on` into locks or folds running away from a point given
+        relative to the part, keeping the light where it was drawn. Use it on all hair
+        (`from` at the crown) and on skirts and robes (`from` 14 px above the waist, width
+        1); alternating tones typed pixel by pixel look like knitting.
+        `grain`: {`color` or `rows`, `every`, `on`, `seed`} or a list of them. With
+        `rows` (a motif of up to 16 x 16, same characters as a part) whole copies are
+        stamped inside the part, never touching each other: leaf clusters, bricks,
+        grass tufts, scales. With `color`: single pixels of
         that tone, about one in `every`, only over the `on` characters if given.
         `name` groups consecutive parts into one layer (a part without a name joins
         the layer before it); name the pieces you will animate.
@@ -4580,9 +4603,19 @@ Args:
     keyline: Put the ink around the whole figure (its own layer) and draw part lines
         only where a part covers another.
     animations: {tag: [frame, ...]}, for example {"idle": [...], "walk": [...]}; up to
-        128 frames in all. A frame is {"move": {group: [dx, dy]}, "hide": [group, ...],
-        "duration": ms (default 120)}, groups being the part names; {} is the figure as
-        drawn. Parts move rigidly, so their grain does not shimmer.
+        128 frames in all. A frame is {"move": {group: [dx, dy]},
+        "lean": {group: px}, "hide": [group, ...], "duration": ms (default 120)}, groups
+        being the part names; {} is the figure as drawn. `lean` slants a group: its top
+        row stays, its bottom row moves px (a leg that steps, a sleeve, a tail). Parts move
+        as drawn, so their grain does not shimmer.
+    materials: {"keys from dark to light": base colour}, for example {"12345": "#3f6fa0"}:
+        each key becomes a tone of one ramp, shadows colder, lights warmer, the base in the
+        middle. A list of colours, one per key, sets them by hand. Change the base colour to
+        recolour a character. May replace `palette` (pass {}).
+    outline_style: "ink" (default) draws every line in `ink`; "material" tints the line of
+        the lit side (left and top) with the dark of the material it closes.
+    contact_shadow: Darken by one tone the material just below and right of a part that
+        covers it. Only over keys that belong to `materials`.
 
 | Parameter | Type | Required | Default |
 | --- | --- | --- | --- |
@@ -4596,6 +4629,9 @@ Args:
 | `overwrite` | boolean | no | False |
 | `keyline` | boolean | no | False |
 | `animations` | object | no | _none_ |
+| `materials` | object | no | _none_ |
+| `outline_style` | string | no | ink |
+| `contact_shadow` | boolean | no | False |
 
 
 ### `image_to_pixel_art`
@@ -4830,7 +4866,9 @@ neighbour is the same terrain (the map edge counts as the same terrain).
 
 Terrain keys:
   base (colour, required) and marks [{color, shape, count}] describe the texture; shapes:
-  dot, dash, blade, tuft, stroke, pebble. texture_size (default tile_size), seed.
+  dot, dash, blade, tuft, stroke, pebble; or {map, legend, count}: a small drawing of up
+  to 32 x 32 (an embedded stone, leaf litter, a cracked slab), which is what makes a
+  ground look worked. texture_size (default tile_size), seed.
   rim: up to 3 colours, outside in. lip: light colour on the edge facing lip_dir
   (default [-1, -1], light from the top-left). shadow, shadow_width, shadow_dir ([0, 1] =
   falls down). inset: how far the edge sits inside the cell (keep it at least
@@ -4875,10 +4913,29 @@ that closed colour set.
 
 Terrain objects use the keys of `autotile_blob47`. A prop is either
 {svg, width, height, foot}: an SVG drawn for that size (see `svg_to_pixel_art` for how to
-draw), reduced here with the scene palette; or {map, legend, foot}: a pixel map, one
+draw), reduced here with the scene palette; or {parts, materials, width, height, foot},
+the best-looking route for trees, rocks, ruins and figures: the parts of
+`compose_sprite_parts`, with its palette, offset, keyline, outline_style (here "material"
+by default) and contact_shadow (here true); or {map, legend, foot}: a pixel map, one
 character per pixel ('.' transparent, every other character a key of `legend` giving
 "#RRGGBB"), the hand-placed route for small props and characters. `foot` is the [x, y]
 pixel of the sprite that sits on the middle of the bottom edge of its cell.
+
+A prop may come from the kit: {"kit": name, "materials": {keys: colour or list}, "shade":
+0.1 to 1}. `materials` recolours it (keep its keys) and `shade` darkens it for the
+foreground. The kit holds finished props: pine-small, pine-slim, pine-tall, pine-broad,
+ancient-tree, bough-a/b, bush-small/large/wide, fern, grass-short/full/light/flowers/dry,
+glow-mushrooms, log, fallen-branches, earth-bank(-left/-right), pond, well, well-paving,
+rune-stone-low/tall, rock-grey, rock-sand(-large), outcrop(-b), pebbles-a/b, crystals-a/b,
+city-wall-tower, city-wall-gate, pilaster, column-a/b, obsidian-altar, altar-paving,
+stall-red/teal, pots, rug-red/teal, palm-left/right, lantern. The boughs hang from the
+top edge of the picture (place them at y 30 to 44); an earth-bank goes behind everything,
+at the foot of the far trees. Two whole scenes made with it
+are in master_skill_get_guidance("templates/scene-forest-night.json") and
+("templates/scene-desert-altar.json"): start from the nearer one.
+
+A prop with `flat: true` lies on the ground (a pit, a paved floor, a fallen root): it is
+painted into the ground layer, under every other prop, and casts no shadow.
 
 `placements` puts a prop at an exact pixel, whatever the terrain under it: {prop, x, y}
 where (x, y) is where the sprite's `foot` lands on the canvas; a prop is then listed in
@@ -4891,12 +4948,14 @@ character, or null for the base ground.
 Args:
     output: Destination .aseprite (no-clobber unless overwrite).
     rows: The map; every row the same length. Up to 9216 cells and 1,048,576 pixels.
-    palette: The closed palette, "#RRGGBB" strings (up to 64).
+    palette: The closed palette, "#RRGGBB" strings (up to 64). An empty list lets the tool
+        choose up to 64 from the finished picture, which is the right way with `lighting`
+        (a palette made for daylight turns lit grass brown); not with svg props.
     base: Terrain object for the ground that fills the whole map.
     terrains: {character: terrain object}, up to 8.
-    props: {character: prop object}, up to 24.
+    props: {character: prop object}, up to 64.
     decor: List of decor objects, up to 16.
-    placements: List of {prop, x, y} objects, up to 200.
+    placements: List of {prop, x, y} objects, up to 1000.
     overlays: UI drawn on a third layer `ui`, in order, up to 64: {type: "panel", x, y,
         width, height, colors: {fill, border, light, shade, ink[, stud]}, radius, studs};
         {type: "slots", x, y, columns, rows, size, gap, fill, shade[, border]} (flat tiles
@@ -4906,6 +4965,18 @@ Args:
     order: Terrain characters from bottom to top; default is the order of `terrains`.
     tile_size: Cell edge in pixels, 4 to 64 (default 16).
     prop_shadow: Colour of a small flat shadow under every prop, or null for none.
+    lighting: {ambient: colour, lights: [{x, y, radius, color, strength}]} baked into
+        ground and props: everything is multiplied by `ambient` (a cold dark tone for
+        night or deep forest) and each light adds a stepped oval pool. Pass an
+        empty `palette` with it. `cast`: {color, fall: [x, y]} lays the silhouette of every
+        standing prop on the ground as a shadow that multiplies it by `color`; `fall` is
+        how far one pixel of height reaches (default [0.5, 0.2], light from the upper
+        left). A light with `poly`: [[x, y], ...] is an evenly lit shaft instead of a pool.
+        `haze`: {color, near, far, strength} fades the ground and each standing prop into
+        the air from row `near` (none) up to row `far`, which is what gives depth.
+        `drift`: {size, strength, seed} lays broad lighter and darker areas over the
+        ground, so a repeated texture does not read as one flat sheet. Leave `lighting`
+        out when the game engine does it.
     ink: Keyline colour for the props.
     overwrite: Replace `output` if it exists.
 
@@ -4923,6 +4994,7 @@ Args:
 | `order` | string | no | _none_ |
 | `tile_size` | integer | no | 16 |
 | `prop_shadow` | string | no | _none_ |
+| `lighting` | object | no | _none_ |
 | `ink` | string | no | #1d1530 |
 | `overwrite` | boolean | no | False |
 

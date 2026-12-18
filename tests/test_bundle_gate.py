@@ -17,10 +17,12 @@ from aseprite_mcp.core import quality
 from aseprite_mcp.core.errors import ValidationFailed
 from aseprite_mcp.tools import drawing, frames, inspect, sprite, workflow
 from aseprite_mcp.tools.common import resolve_path
+from built_once import built_once
 
 RAMP = ["#202020", "#606060", "#a0a0a0"]
 
 
+@built_once()
 def _square(name: str, *, count: int = 1, stray: str | None = None) -> str:
     """A 16x16 outlined square drawn only from RAMP, on `count` frames."""
     sprite.create_sprite(name, 16, 16, overwrite=True)

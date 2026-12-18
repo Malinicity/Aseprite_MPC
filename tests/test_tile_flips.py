@@ -21,6 +21,7 @@ from aseprite_mcp.core.runner import run_lua
 from aseprite_mcp.core.tileflags import FLIP_BITS, decode_flips, encode_flips
 from aseprite_mcp.tools import inspect, sprite, tilemap
 from aseprite_mcp.tools.common import lua_path, resolve_path
+from built_once import built_once
 
 RED = "#ff0000ff"
 TILE = 4
@@ -99,6 +100,7 @@ def flipped_cells() -> list[dict]:
 
 
 @pytest.fixture()
+@built_once(lambda request, suffix: f"flips/{request.node.name}{suffix}.aseprite")
 def tiles(request) -> str:
     """A 4x2 grid of 4px tiles, all empty; tile 1 is one red pixel at (1, 0)."""
     name = f"flips/{request.node.name}.aseprite"

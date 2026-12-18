@@ -12,8 +12,10 @@ import pytest
 from aseprite_mcp.core.errors import ValidationFailed
 from aseprite_mcp.core.runner import AsepriteError
 from aseprite_mcp.tools import animation, cels, drawing, frames, inspect, layers, sprite, tags
+from built_once import built_once
 
 
+@built_once(lambda request, suffix: f"fo/{request.node.name}{suffix}.aseprite")
 def _strip(request, count: int = 6, suffix: str = "") -> str:
     """One marked pixel per frame, so the order of the frames is readable."""
     name = f"fo/{request.node.name}{suffix}.aseprite"
@@ -230,6 +232,7 @@ def test_a_repeat_count_past_the_format_is_refused():
 # --- issue #222: where a copy lands, which frame it is, and saying so -----------------
 
 
+@built_once()
 def _solid_frames(name: str, colours: list[str]) -> None:
     """A sprite whose frames are solid colours, so a frame's content can be read back."""
     sprite.create_sprite(name, 4, 4, overwrite=True)

@@ -21,6 +21,7 @@ Three families live here:
 from __future__ import annotations
 
 from collections.abc import Sized
+from itertools import pairwise
 
 from .errors import ValidationFailed
 
@@ -309,6 +310,27 @@ MAX_FONT_SIZE = 512
 # rather than what is read. Measuring characters keeps that check free; measuring
 # bytes would re-encode every captured stream, including the small common case.
 MAX_PROCESS_OUTPUT_CHARS = 8 * 1024 * 1024
+
+
+def check_entries(field: str, entries: list, keys: tuple[str, ...]) -> list[dict[str, int]]:
+    """The whole numbers `keys` of every object in a list, or a refusal that names the entry."""
+    out = []
+    for index, entry in enumerate(entries):
+        if not isinstance(entry, dict) or any(k not in entry for k in keys):
+            raise ValidationFailed(f"{field}[{index}] is {entry!r}; each entry needs {', '.join(keys)}")
+        try:
+            out.append({k: int(entry[k]) for k in keys})
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValidationFailed(f"{field}[{index}]: {', '.join(keys)} must be whole numbers") from exc
+    return out
+
+
+def check_path_length(field: str, points: list[tuple[int, int]]) -> None:
+    """Refuse a path whose segments, added together, are longer than one drawing may step."""
+    steps = sum(max(abs(a[0] - b[0]), abs(a[1] - b[1])) for a, b in pairwise(points))
+    if steps > MAX_DRAW_EXTENT_PIXELS:
+        raise ValidationFailed(f"{field} runs {steps} pixels; the limit is {MAX_DRAW_EXTENT_PIXELS}. "
+                               "Give points on or near the canvas.")
 
 
 def check_list_length(

@@ -3,7 +3,9 @@ install (skipped automatically otherwise; see conftest.py)."""
 
 import pytest
 
+from aseprite_mcp.core.errors import LuaToolError
 from aseprite_mcp.tools import (
+    brushes,
     cels,
     drawing,
     export,
@@ -13,6 +15,7 @@ from aseprite_mcp.tools import (
     palette,
     sprite,
     tags,
+    tilemap,
     transform,
 )
 
@@ -176,3 +179,19 @@ def test_render_preview_returns_png():
     sprite.create_sprite("t/prev.aseprite", 8, 8, "rgb", "#abcdef")
     img = inspect.render_preview("t/prev.aseprite", 1, 4)
     assert img.data[:8] == b"\x89PNG\r\n\x1a\n"  # PNG magic number
+
+
+def test_a_new_tilemap_layer_goes_on_top_of_the_stack():
+    name = "tilemap_on_top.aseprite"
+    sprite.create_sprite(name, 16, 16, "rgb", overwrite=True)
+    layers.add_layer(name, "middle")
+    layers.add_layer(name, "high")
+    tilemap.create_tilemap_layer(name, "ground", 8, 8)
+    assert [x["name"] for x in inspect.get_sprite_info(name)["layers"]][-1] == "ground"
+
+
+def test_a_mirror_axis_off_the_canvas_is_refused():
+    name = "mirror_axis.aseprite"
+    sprite.create_sprite(name, 16, 16, "rgb", overwrite=True)
+    with pytest.raises(LuaToolError, match="axis"):
+        brushes.mirror_layer(name, inspect.get_sprite_info(name)["layers"][0]["name"], axis=10**9)

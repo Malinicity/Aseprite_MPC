@@ -56,8 +56,16 @@ Making art that holds up, learned from this server's own output:
     polygon masses, biggest first, planes of light and shade inside each, grain on every
     material, muted colours, one light over the whole figure, black only around the figure
     and into deep overlaps. Read `master_skill_get_guidance("references/characters.md")`
-    before making a cast; a whole worked monster is in "templates/monster-parts-example.json".
+    before making a cast. Finished work to start from, each a complete call to
+    compose_sprite_parts: "templates/monster-stone-golem.json", "monster-root-wolf.json",
+    "monster-glass-scorpion.json", "character-side-walk.json", "character-front-idle.json".
+    Match their density: every mass has a "surface", members are tapering "limb" parts, and a
+    warning about flat parts means it is not finished.
     To animate a part-built sprite pass `animations` to compose_sprite_parts (idle, walk).
+  * A biome or map picture is compose_scene with kit props ({"kit": "pine-tall"}), drift, haze,
+    cast shadows and one large piece that gives scale: copy "templates/scene-forest-night.json"
+    or "templates/scene-desert-altar.json", then change layout, colours and props. Put it
+    next to a finished character at the same scale before calling it done.
   * Pick the route by size, and measure the size first: a reference sprite is usually
     shown several times larger than it is (finished monsters are often only 36x45 to
     50x54 px, chibi heroes 20x34 to 26x40). From 20 to 96 px, build the sprite at its final

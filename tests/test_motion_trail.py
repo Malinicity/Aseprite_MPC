@@ -14,10 +14,12 @@ from aseprite_mcp.core.errors import ExportError, ValidationFailed
 from aseprite_mcp.core.runner import AsepriteError
 from aseprite_mcp.tools import drawing, export, frames, layers, sprite, tags
 from aseprite_mcp.tools.common import resolve_path
+from built_once import built_once
 
 RED = "#ff0000"
 
 
+@built_once()
 def _moving_dot(name: str, xs: list[int]) -> str:
     """One frame per x: a red pixel at (x, 2) on a transparent 8x5 sprite."""
     sprite.create_sprite(name, 8, 5, overwrite=True)

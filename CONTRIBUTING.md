@@ -123,6 +123,9 @@ files or exports needs the editor tier:
 uv run --locked pytest --run-aseprite
 ```
 
+Both tiers run in parallel (`-n auto`, up to 16 workers, each with its own workspace). Add `-n 0` to
+run in one process, for example to use a debugger.
+
 With no Aseprite found that command stops with an error, so set `ASEPRITE_PATH`. With
 Aseprite 1.3.18.6 on Windows it takes about 19 minutes, and on 2026-11-25 it ended at about
 2658 passed and 2 skipped (counts grow). The 2 skips are fixture skips for an

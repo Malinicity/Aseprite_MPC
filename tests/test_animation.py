@@ -25,8 +25,10 @@ from aseprite_mcp.tools import (
     sprite,
     tags,
 )
+from built_once import built_once
 
 
+@built_once()
 def _ball(name: str, count: int = 8) -> str:
     sprite.create_sprite(name, 64, 64)
     drawing.draw_ellipse(name, 32, 8, 6, 6, "#ff5050", filled=True)
@@ -897,6 +899,7 @@ def test_a_tween_with_nothing_to_tween_is_refused():
 # ramp every pixel of it is a colour the sprite already had.
 
 
+@built_once()
 def _slide(name: str, count: int = 4, dx: int = 36, color: str = "#b04a5a") -> str:
     sprite.create_sprite(name, 64, 40)
     drawing.draw_ellipse(name, 10, 20, 5, 5, color, filled=True)

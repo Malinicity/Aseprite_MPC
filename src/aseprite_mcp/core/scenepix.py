@@ -16,8 +16,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import numpy as np
+from PIL import Image, ImageDraw, ImageFilter
 
 from .errors import ValidationFailed
+from .ramps import from_oklab, to_oklab
 from .vectorpix import oklab_to_srgb, parse_hex, srgb_to_oklab
 
 Rgba = np.ndarray
@@ -249,19 +251,33 @@ MARKS: dict[str, tuple[tuple[int, int], ...]] = {
 
 
 def scatter_texture(size: int, base: tuple[int, int, int],
-                    marks: list[tuple[tuple[int, int, int], str, int]], seed: int = 0
+                    marks: list[tuple[tuple[int, int, int], str, int]], seed: int = 0,
+                    motifs: list[tuple[list[tuple[int, int, tuple[int, int, int]]], int]] | None = None
                     ) -> np.ndarray:
     """A seamless size x size texture: a flat colour with small clusters scattered over it.
 
     `marks` is a list of (colour, shape, count); shapes are the keys of MARKS. Marks keep a
     one pixel gap from each other (so they read as clusters, not noise) and wrap around the
-    edges so the texture tiles. Deterministic for a given seed."""
+    edges so the texture tiles. Deterministic for a given seed.
+
+    `motifs` are small drawings, as ([(dx, dy, colour), ...], count): embedded stones, leaf
+    litter, a root. They are placed before the marks and never touch each other."""
     if not 4 <= size <= MAX_TILE:
         raise ValidationFailed(f"texture size must be 4..{MAX_TILE}")
     rng = np.random.default_rng(seed)
     tex = np.zeros((size, size, 4), np.uint8)
     tex[...] = (*base, 255)
     taken = np.zeros((size, size), bool)
+    for drawing, count in motifs or []:
+        for _ in range(count):
+            for _try in range(60):
+                ox, oy = int(rng.integers(size)), int(rng.integers(size))
+                if not any(taken[(oy + dy + ay) % size, (ox + dx + ax) % size] for dx, dy, _c in drawing
+                           for ax in (-1, 0, 1) for ay in (-1, 0, 1)):
+                    for dx, dy, colour in drawing:
+                        tex[(oy + dy) % size, (ox + dx) % size] = (*colour, 255)
+                        taken[(oy + dy) % size, (ox + dx) % size] = True
+                    break
     for colour, shape, count in marks:
         if shape not in MARKS:
             raise ValidationFailed(f"unknown mark {shape!r}; use one of {sorted(MARKS)}")
@@ -286,9 +302,11 @@ def scatter_texture(size: int, base: tuple[int, int, int],
 @dataclass(frozen=True)
 class Prop:
     """A sprite standing on the ground. `foot` is the pixel (x, y) inside the sprite that sits
-    on the middle of the bottom edge of its cell."""
+    on the middle of the bottom edge of its cell. A `flat` prop lies on the ground (a pit, a
+    floor, a puddle): it is painted into the ground picture and casts nothing."""
     pixels: np.ndarray
     foot: tuple[int, int]
+    flat: bool = False
 
 
 @dataclass(frozen=True)
@@ -300,12 +318,93 @@ class Decor:
     seed: int = 0
 
 
+@dataclass(frozen=True)
+class Cast:
+    """Shadows thrown on the ground: the colour that multiplies it, and where one pixel of
+    height falls, as (x, y) fractions of a pixel."""
+
+    colour: tuple[int, int, int]
+    fall: tuple[float, float]
+
+
+@dataclass(frozen=True)
+class Haze:
+    """Air between the viewer and the back of the scene: nothing at row `near`, `strength` of
+    `colour` at row `far`. A standing prop takes the haze of its foot, all of it alike."""
+
+    colour: tuple[int, int, int]
+    near: int
+    far: int
+    strength: float
+
+
+@dataclass(frozen=True)
+class Drift:
+    """Broad lighter and darker areas over the whole ground, so a repeated texture does not
+    read as one flat sheet."""
+
+    size: int
+    strength: float
+    seed: int
+
+
+def _pairs(image: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    ys, xs = np.mgrid[0:image.shape[0], 0:image.shape[1]]
+    return ys, xs
+
+
+def _hazed(image: np.ndarray, haze: Haze, row: np.ndarray | int) -> np.ndarray:
+    span = haze.near - haze.far
+    amount = np.round(np.clip((haze.near - np.asarray(row)) / span, 0, 1) * 5) / 5 * haze.strength
+    out = image.copy()
+    mix = np.broadcast_to(amount, image.shape[:2])[..., None]
+    out[..., :3] = (image[..., :3] * (1 - mix) + np.array(haze.colour) * mix).round().astype(np.uint8)
+    return out
+
+
+def _drifted(image: np.ndarray, drift: Drift) -> np.ndarray:
+    """Scale the ground by smooth noise cut into five flat steps with ragged edges."""
+    ys, xs = _pairs(image)
+    total = np.zeros(image.shape[:2])
+    for octave, share in ((1, 0.6), (2, 0.28), (4, 0.12)):
+        size = max(drift.size / octave, 2)
+        y, x = ys * 1.5 / size, xs / size
+        y0, x0 = np.floor(y).astype(int), np.floor(x).astype(int)
+        fy, fx = y - y0, x - x0
+        fy, fx = fy * fy * (3 - 2 * fy), fx * fx * (3 - 2 * fx)
+
+        def at(a: np.ndarray, b: np.ndarray, salt: int = octave) -> np.ndarray:
+            return (_hash(a, b, drift.seed + salt) % np.uint64(1024)).astype(float) / 1023
+
+        low = at(y0, x0) * (1 - fx) + at(y0, x0 + 1) * fx
+        high = at(y0 + 1, x0) * (1 - fx) + at(y0 + 1, x0 + 1) * fx
+        total += share * (low * (1 - fy) + high * fy)
+    ragged = ((_hash(ys // 2, xs // 2, drift.seed + 9) % np.uint64(256)).astype(float) / 255 - 0.5) * 0.09
+    step = np.round(np.clip((total + ragged - 0.5) * 2.2, -1, 1) * 2) / 2
+    out = image.copy()
+    gain = (1 + step * drift.strength)[..., None]
+    out[..., :3] = np.clip(image[..., :3] * gain, 0, 255).round().astype(np.uint8)
+    return out
+
+
+def _cast(shade: np.ndarray, prop: Prop, foot_x: int, foot_y: int, fall: tuple[float, float]) -> None:
+    """Mark the ground under the silhouette of a prop laid down along `fall`."""
+    ys, xs = np.nonzero(prop.pixels[..., 3] > 127)
+    tall = np.maximum(prop.foot[1] - ys, 0)
+    gx = np.floor(foot_x + xs - prop.foot[0] + tall * fall[0]).astype(int)
+    gy = np.floor(foot_y + tall * fall[1]).astype(int)
+    for spread in (0, 1):
+        ok = (gx >= 0) & (gx < shade.shape[1]) & (gy + spread >= 0) & (gy + spread < shade.shape[0])
+        shade[gy[ok] + spread, gx[ok]] = True
+
+
 def compose_scene(rows: list[str], size: int, base: Terrain, terrains: dict[str, Terrain],
                   props: dict[str, Prop] | None = None, order: str = "",
                   prop_shadow: tuple[int, int, int] | None = None,
                   decor: list[Decor] | None = None,
                   placements: list[tuple[str, int, int]] | None = None,
-                  includes: dict[str, str] | None = None
+                  includes: dict[str, str] | None = None, cast: Cast | None = None,
+                  haze: Haze | None = None, drift: Drift | None = None
                   ) -> tuple[np.ndarray, np.ndarray]:
     """Draw a map; returns (ground, props), two RGBA pictures of the same size.
 
@@ -341,6 +440,11 @@ def compose_scene(rows: list[str], size: int, base: Terrain, terrains: dict[str,
         ground = draw_terrain(big, terrains[key])
         solid = ground[..., 3] > 0
         canvas[solid] = ground[solid]
+    if drift is not None:
+        canvas = _drifted(canvas, drift)
+    if haze is not None:
+        ys = np.arange(canvas.shape[0])[:, None] + (_hash(*_pairs(canvas), 5) % 7).astype(int) - 3
+        canvas = _hazed(canvas, haze, ys)
     placed: list[tuple[int, int, int, str]] = []     # (foot y, foot x, ..., prop key)
     for y, r in enumerate(rows):
         for x, c in enumerate(r):
@@ -367,13 +471,24 @@ def compose_scene(rows: list[str], size: int, base: Terrain, terrains: dict[str,
                     jx = int(_hash(np.array([y]), np.array([x]), d.seed + 7)[0] % np.uint64(size))
                     jy = int(_hash(np.array([y]), np.array([x]), d.seed + 13)[0] % np.uint64(size))
                     placed.append((y * size + jy + 2, x * size + jx, 1, d.prop))
-    for foot_y, foot_x, _flag, c in sorted(placed):     # lower rows last: they overlap higher
+    placed.sort()
+    for foot_y, foot_x, _flag, c in placed:
+        if props[c].flat:
+            blit(canvas, props[c].pixels, foot_x - props[c].foot[0], foot_y - props[c].foot[1])
+    placed = [p for p in placed if not props[p[3]].flat]
+    if cast is not None:
+        shade = np.zeros(canvas.shape[:2], bool)
+        for foot_y, foot_x, _flag, c in placed:
+            _cast(shade, props[c], foot_x, foot_y, cast.fall)
+        tint = np.array(cast.colour) / 255
+        canvas[shade, :3] = (canvas[shade, :3] * tint).round().astype(np.uint8)
+    for foot_y, foot_x, _flag, c in placed:     # lower rows last: they overlap higher
         prop = props[c]
         px = foot_x - prop.foot[0]
         py = foot_y - prop.foot[1]
         if prop_shadow is not None:
             _blit_shadow(canvas, prop, px, py, prop_shadow)
-        blit(standing, prop.pixels, px, py)
+        blit(standing, prop.pixels if haze is None else _hazed(prop.pixels, haze, foot_y), px, py)
     return canvas, standing
 
 
@@ -428,6 +543,71 @@ def snap_to_palette(image: np.ndarray, palette: list[tuple[int, int, int]]) -> n
     out[solid, :3] = np.array(palette, dtype=np.uint8)[idx]
     out[solid, 3] = 255
     return out
+
+
+@dataclass(frozen=True)
+class Light:
+    """A pool of light on the ground: centre, radius in pixels, colour and strength."""
+
+    x: int
+    y: int
+    radius: int
+    colour: tuple[int, int, int]
+    strength: float = 1.0
+    poly: tuple[tuple[int, int], ...] = ()     # a shaft instead of a pool: an evenly lit polygon
+
+
+LIGHT_BANDS = 7
+
+
+def relight(image: np.ndarray, ambient: tuple[int, int, int], lights: list[Light]) -> np.ndarray:
+    """Multiply a picture by the ambient colour and add flat-stepped pools of light.
+
+    Each pool is wider than tall, as on a floor seen from above at an angle, and falls in
+    bands with a ragged 2 px grain edge, so it stays pixel art: neither a smooth gradient
+    nor a target of clean rings."""
+    h, w = image.shape[:2]
+    gain = np.ones((h, w, 3)) * (np.array(ambient) / 255)
+    ys, xs = np.mgrid[0:h, 0:w]
+    ragged = (_hash(ys // 2, xs // 2, 11) % 256 / 255 - 0.5) / LIGHT_BANDS
+    for light in lights:
+        if light.poly:
+            lit = Image.new("L", (w, h))
+            ImageDraw.Draw(lit).polygon(list(light.poly), fill=255)
+            core = lit.filter(ImageFilter.MinFilter(9))
+            band = (np.asarray(lit) > 0) * 0.5 + (np.asarray(core) > 0) * 0.5
+            gain += band[..., None] * (np.array(light.colour) / 255) * light.strength
+            continue
+        far = ragged * 1.2 + np.hypot(xs - light.x, (ys - light.y) * 1.5) / light.radius
+        fall = np.ceil(np.clip(1 - far, 0, 1) * LIGHT_BANDS) / LIGHT_BANDS
+        gain += fall[..., None] * (np.array(light.colour) / 255) * light.strength
+    out = image.copy()
+    out[..., :3] = np.clip(image[..., :3] * gain, 0, 255).round().astype(np.uint8)
+    return out
+
+
+def choose_palette(images: list[np.ndarray], count: int) -> list[tuple[int, int, int]]:
+    """Up to `count` colours that stand for the pictures: the widest apart first, so a small
+    accent keeps its own, then each moved to the middle of the pixels it stands for."""
+    solid = np.concatenate([im[im[..., 3] > 0][:, :3] for im in images])
+    colours, weight = np.unique(solid, axis=0, return_counts=True)
+    if len(colours) <= count:
+        return [(int(r), int(g), int(b)) for r, g, b in colours]
+    lab = np.array([to_oklab((int(r), int(g), int(b))) for r, g, b in colours])
+    pull = np.sqrt(weight)
+    chosen = [int(weight.argmax())]
+    away = np.linalg.norm(lab - lab[chosen[0]], axis=1)
+    while len(chosen) < count:
+        chosen.append(int((away * pull ** 0.5).argmax()))
+        away = np.minimum(away, np.linalg.norm(lab - lab[chosen[-1]], axis=1))
+    centres = lab[chosen]
+    for _ in range(8):
+        owner = np.linalg.norm(lab[:, None] - centres[None], axis=2).argmin(axis=1)
+        for i in range(count):
+            mine = owner == i
+            if mine.any():
+                centres[i] = np.average(lab[mine], axis=0, weights=pull[mine])
+    return sorted({from_oklab(tuple(float(v) for v in c)) for c in centres})
 
 
 def colours_in(image: np.ndarray) -> list[tuple[int, int, int]]:

@@ -29,11 +29,13 @@ import pytest
 
 from aseprite_mcp.core import inbetween, indexed
 from aseprite_mcp.tools import animation, cels, drawing, frames, inspect, palette, sprite
+from built_once import built_once
 
 # Darkest first, the order `generate_ramp` returns and every shading tool here expects.
 RAMP = ["#2c1b2e", "#6b2d4a", "#b04a5a", "#e07a5f", "#f2cc8f"]
 
 
+@built_once(lambda request, suffix: f"ixs/{request.node.name}{suffix}.aseprite")
 def _slide(request, colors: list[str], draw: str, mode: str = "indexed") -> str:
     """A disc that moves 36px a frame over four frames, on a palette we chose by hand.
 

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from ..app import mcp
 from ..core.errors import ValidationFailed
+from ..core.limits import MAX_SHEET_FRAMES
 from ..core.models import FRAME_GUARD_LUA, FrameRef
 from ..core.runner import run_lua
 from .common import lua_path, resolve_path
@@ -92,6 +93,9 @@ def import_reference_sequence(
     """
     if not images:
         raise ValidationFailed("images must be a non-empty list.")
+    last = int(start_frame) + len(images) - 1
+    if last > MAX_SHEET_FRAMES:
+        raise ValidationFailed(f"the sequence would end at frame {last}; maximum is {MAX_SHEET_FRAMES}.")
     resolved = [resolve_path(p) for p in images]
     # Every image in the sequence is opened in full, so each gets the guard, and all of
     # them before the launch: a bomb at position 40 must not cost 39 opens first.

@@ -26,6 +26,8 @@ from ..core.limits import (
     MAX_PIXEL_LIST_LENGTH,
     MAX_TILE_LIST_LENGTH,
     MAX_TILESET_STRIP_PIXELS,
+    check_canvas_size,
+    check_entries,
     check_list_length,
 )
 from ..core.models import FRAME_GUARD_LUA, FrameRef
@@ -81,6 +83,9 @@ def create_tilemap_layer(
         tile_width, tile_height: Tile size in pixels (sets the sprite grid).
         columns, rows: Grid size in tiles (default: enough to cover the canvas).
     """
+    if columns is not None or rows is not None:
+        check_canvas_size(1 if columns is None else columns, 1 if rows is None else rows,
+                          field="tilemap grid")
     args = {
         "src": lua_path(resolve_path(filename)),
         "name": name,
@@ -93,8 +98,12 @@ def create_tilemap_layer(
     body = FRAME_GUARD_LUA + """
     local spr = open_sprite(ARG.src)
     spr.gridBounds = Rectangle(0, 0, ARG.tw, ARG.th)
+    -- NewLayer puts the layer over the active one, which after opening a file is not the top
+    app.activeLayer = spr.layers[#spr.layers]
     app.command.NewLayer{ tilemap = true }
     local layer = app.activeLayer
+    if layer.parent ~= spr then layer.parent = spr end
+    layer.stackIndex = #spr.layers
     layer.name = ARG.name
     local cols = ARG.columns or math.max(1, math.ceil(spr.width / ARG.tw))
     local rows = ARG.rows or math.max(1, math.ceil(spr.height / ARG.th))
@@ -220,8 +229,7 @@ def paint_tile_pixels(
     check_list_length("pixels", pixels, MAX_PIXEL_LIST_LENGTH)
     default = parse_color(color) if color else None
     lua_pixels = []
-    for p in pixels:
-        item = {"x": int(p["x"]), "y": int(p["y"])}
+    for p, item in zip(pixels, check_entries("pixels", pixels, ("x", "y")), strict=True):
         if p.get("color") is not None:
             item["c"] = parse_color(p["color"])
         elif default is None:
@@ -317,9 +325,8 @@ def set_tiles(filename: str, layer: str, tiles: list[dict], frame: int = 1) -> d
         raise ValidationFailed("tiles must be non-empty.")
     check_list_length("tiles", tiles, MAX_TILE_LIST_LENGTH)
     lua_tiles = [
-        {"col": int(t["column"]), "row": int(t["row"]), "index": int(t["index"]),
-         "flags": encode_flips(t)}
-        for t in tiles
+        {"col": cell["column"], "row": cell["row"], "index": cell["index"], "flags": encode_flips(t)}
+        for t, cell in zip(tiles, check_entries("tiles", tiles, ("column", "row", "index")), strict=True)
     ]
     args = {
         "src": lua_path(resolve_path(filename)),

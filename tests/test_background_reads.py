@@ -25,11 +25,13 @@ import pytest
 
 from aseprite_mcp.core.runner import AsepriteError
 from aseprite_mcp.tools import drawing, effects, inspect, layers, shading, sprite
+from built_once import built_once
 
 SKY, STAR, RED = "#101828", "#f0e070", "#c04040"
 STARS = [(2, 2), (9, 3), (5, 8), (11, 10)]
 
 
+@built_once()
 def _scene(name: str, *, indexed: bool) -> str:
     """A 14x14 night sky with four lone stars and a red block, as a Background."""
     sprite.create_sprite(name, 14, 14, overwrite=True)

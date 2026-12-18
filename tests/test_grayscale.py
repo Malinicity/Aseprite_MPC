@@ -22,6 +22,7 @@ import pytest
 from aseprite_mcp.core.runner import run_lua
 from aseprite_mcp.tools import drawing, sprite
 from aseprite_mcp.tools.common import lua_path, resolve_path
+from built_once import built_once
 
 # Hues an average cannot tell apart (each row sums alike), then the ends and a grey.
 COLORS = ["#ff0000", "#00ff00", "#0000ff",   # all sum to 255: one tone under an average
@@ -40,6 +41,7 @@ RESULT = { values = out, gray = (spr.colorMode == ColorMode.GRAY) }
 """
 
 
+@built_once()
 def _strip(name: str, colors: list[str], *, mode: str) -> str:
     sprite.create_sprite(name, len(colors), 1, color_mode=mode, overwrite=True)
     for i, colour in enumerate(colors):

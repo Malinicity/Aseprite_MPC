@@ -1,0 +1,59 @@
+{
+ "parts": [
+  {"name": "leg-far", "limb": [[40, 48], [43, 58], [40, 65]], "widths": [10, 8, 7], "color": "2", "surface": {"kind": "stone", "size": 5, "seed": 7, "bevel": 4, "contrast": 115}, "planes": []},
+  {"name": "leg-far", "poly": [[35, 64], [45, 63], [49, 70], [48, 73], [33, 73]], "color": "2", "surface": {"kind": "stone", "size": 5, "seed": 8, "bevel": 5, "contrast": 115}, "planes": []},
+  {"name": "arm-far", "limb": [[49, 19], [57, 27], [55, 37]], "widths": [11, 10, 8], "color": "2", "surface": {"kind": "stone", "size": 5, "seed": 3, "bevel": 4, "contrast": 115}, "planes": []},
+  {"name": "arm-far", "limb": [[55, 38], [60, 48], [57, 58]], "widths": [7, 11, 8], "color": "2", "surface": {"kind": "stone", "size": 5, "seed": 9, "bevel": 4, "contrast": 115}, "planes": []},
+  {"name": "arm-far", "limb": [[53, 59], [51, 63], [51, 68]], "widths": [4, 3, 1.4], "color": "2", "surface": {"kind": "stone", "size": 3, "seed": 20, "bevel": 4, "contrast": 115}, "planes": [{"dots": [[51, 68]], "color": "5"}]},
+  {"name": "arm-far", "limb": [[57, 59], [57, 65], [56, 71]], "widths": [4, 3, 1.4], "color": "2", "surface": {"kind": "stone", "size": 3, "seed": 21, "bevel": 4, "contrast": 115}, "planes": [{"dots": [[56, 71]], "color": "5"}]},
+  {"name": "arm-far", "limb": [[61, 59], [63, 63], [61, 68]], "widths": [4, 3, 1.4], "color": "2", "surface": {"kind": "stone", "size": 3, "seed": 22, "bevel": 4, "contrast": 115}, "planes": [{"dots": [[61, 68]], "color": "5"}]},
+  {"name": "leg-near", "limb": [[25, 48], [23, 58], [26, 65]], "widths": [12, 10, 8], "color": "4", "surface": {"kind": "stone", "size": 5, "seed": 5, "bevel": 4, "contrast": 115}, "planes": []},
+  {"name": "leg-near", "poly": [[20, 65], [31, 64], [34, 71], [34, 76], [14, 76], [16, 70]], "color": "4", "surface": {"kind": "stone", "size": 6, "seed": 14, "bevel": 5, "contrast": 115}, "planes": [{"dots": [[17, 75], [21, 75], [25, 75]], "color": "1"}]},
+  {"name": "hip", "poly": [[21, 43], [33, 46], [47, 42], [48, 49], [40, 54], [32, 52], [25, 55], [19, 50]], "color": "4", "surface": {"kind": "stone", "size": 6, "seed": 11, "bevel": 5, "contrast": 115}, "planes": []},
+  {"name": "core", "x": 25, "y": 33, "rows": ["...vwwv...", "..vwxxwv..", ".uvwxxwvu.", "..uvxxvu..", "...vwwv...", "...uwxu...", "..uvxxvu..", ".uvwxxwvu.", ".uvwwwwvu.", "uuvvvvvvuu"], "outline": false},
+  {"name": "rib", "limb": [[21, 35], [19, 40], [23, 45]], "widths": [5, 4, 3], "color": "3", "surface": {"kind": "stone", "size": 3, "seed": 2, "bevel": 4, "contrast": 115}, "planes": []},
+  {"name": "rib", "limb": [[46, 33], [48, 38], [43, 44]], "widths": [5, 4, 3], "color": "2", "surface": {"kind": "stone", "size": 3, "seed": 4, "bevel": 4, "contrast": 115}, "planes": []},
+  {"name": "rib", "limb": [[25, 36], [26, 41]], "widths": [3, 2], "color": "2", "surface": {"kind": "stone", "size": 3, "seed": 6, "bevel": 4, "contrast": 115}, "planes": []},
+  {"name": "rib", "limb": [[40, 35], [39, 41]], "widths": [3, 2], "color": "2", "surface": {"kind": "stone", "size": 3, "seed": 8, "bevel": 4, "contrast": 115}, "planes": []},
+  {"name": "body", "poly": [[15, 18], [20, 10], [31, 6], [43, 8], [52, 15], [54, 24], [48, 33], [41, 36], [34, 39], [26, 36], [18, 31]], "color": "4", "surface": {"kind": "stone", "size": 8, "seed": 21, "bevel": 8, "contrast": 115}, "planes": [{"line": [[19, 21], [24, 25], [24, 31]], "width": 1, "color": "o"}, {"line": [[24, 25], [28, 23]], "width": 1, "color": "o"}, {"line": [[49, 20], [45, 24], [45, 30]], "width": 1, "color": "n"}, {"line": [[45, 24], [42, 22]], "width": 1, "color": "n"}, {"line": [[17, 26], [26, 31], [34, 39]], "width": 1, "shift": -3}, {"line": [[18, 26], [27, 31], [33, 37]], "width": 1, "shift": 1}, {"line": [[53, 25], [43, 30], [34, 39]], "width": 1, "shift": -2}]},
+  {"name": "rune", "x": 30, "y": 24, "rows": ["....x....", "...wxv...", "...w.v...", "..wv.vv..", "..w...v..", ".wv...vu.", ".w.....v.", "xwv..vvvw"], "outline": false},
+  {"name": "shards", "poly": [[11, 8], [17, 3], [21, 6], [18, 12], [13, 12]], "color": "4", "surface": {"kind": "stone", "size": 4, "seed": 3, "bevel": 2, "contrast": 115}, "planes": []},
+  {"name": "shards", "poly": [[50, 4], [55, 1], [59, 6], [55, 10]], "color": "3", "surface": {"kind": "stone", "size": 4, "seed": 5, "bevel": 2, "contrast": 115}, "planes": []},
+  {"name": "shards", "poly": [[59, 14], [62, 12], [63, 16], [60, 18]], "color": "3", "surface": {"kind": "stone", "size": 3, "seed": 6, "bevel": 1, "contrast": 115}, "planes": []},
+  {"name": "arm-near", "limb": [[14, 18], [8, 26], [10, 37]], "widths": [14, 13, 10], "color": "4", "surface": {"kind": "stone", "size": 6, "seed": 13, "bevel": 4, "contrast": 115}, "planes": []},
+  {"name": "arm-near", "limb": [[9, 38], [5, 48], [9, 60]], "widths": [9, 14, 9], "color": "4", "surface": {"kind": "stone", "size": 6, "seed": 16, "bevel": 4, "contrast": 115}, "planes": [{"line": [[6, 42], [4, 48], [6, 54]], "width": 1, "color": "o"}, {"line": [[6, 48], [9, 50]], "width": 1, "color": "o"}]},
+  {"name": "arm-near", "limb": [[5, 61], [3, 65], [3, 70]], "widths": [4, 3, 1.4], "color": "3", "surface": {"kind": "stone", "size": 3, "seed": 30, "bevel": 4, "contrast": 115}, "planes": [{"dots": [[3, 70]], "color": "6"}]},
+  {"name": "arm-near", "limb": [[9, 61], [9, 67], [8, 73]], "widths": [4, 3, 1.4], "color": "3", "surface": {"kind": "stone", "size": 3, "seed": 31, "bevel": 4, "contrast": 115}, "planes": [{"dots": [[8, 73]], "color": "6"}]},
+  {"name": "arm-near", "limb": [[13, 61], [15, 65], [13, 70]], "widths": [4, 3, 1.4], "color": "3", "surface": {"kind": "stone", "size": 3, "seed": 32, "bevel": 4, "contrast": 115}, "planes": [{"dots": [[13, 70]], "color": "6"}]},
+  {"name": "roots", "limb": [[33, 12], [22, 6], [12, 9], [4, 17], [3, 27], [9, 33]], "widths": [4, 5, 4, 3, 2], "color": "r", "surface": {"kind": "bark", "size": 4, "seed": 1, "bevel": 2, "contrast": 130}},
+  {"name": "roots", "limb": [[20, 8], [17, 16], [19, 24], [13, 31], [15, 39]], "widths": [4, 3, 3, 1.5], "color": "q", "surface": {"kind": "bark", "size": 4, "seed": 3, "bevel": 2, "contrast": 130}},
+  {"name": "roots", "limb": [[5, 18], [12, 22], [17, 21]], "widths": [3, 2, 1.5], "color": "r", "surface": {"kind": "bark", "size": 4, "seed": 5, "bevel": 2, "contrast": 130}},
+  {"name": "roots", "limb": [[40, 10], [50, 10], [57, 17], [60, 27], [56, 33]], "widths": [4, 4, 3, 2], "color": "r", "surface": {"kind": "bark", "size": 4, "seed": 7, "bevel": 2, "contrast": 130}},
+  {"name": "roots", "limb": [[51, 11], [50, 19], [53, 28]], "widths": [3, 2, 1.2], "color": "q", "surface": {"kind": "bark", "size": 4, "seed": 9, "bevel": 2, "contrast": 130}},
+  {"name": "roots", "limb": [[10, 10], [7, 5], [9, 1]], "widths": [3, 2, 1], "color": "r", "surface": {"kind": "bark", "size": 4, "seed": 11, "bevel": 2, "contrast": 130}},
+  {"name": "roots", "limb": [[4, 27], [1, 33], [4, 40]], "widths": [2.5, 2, 1], "color": "r", "surface": {"kind": "bark", "size": 4, "seed": 12, "bevel": 2, "contrast": 130}},
+  {"name": "roots", "limb": [[57, 18], [62, 21], [61, 26]], "widths": [2.5, 1.5, 1], "color": "r", "surface": {"kind": "bark", "size": 4, "seed": 13, "bevel": 2, "contrast": 130}},
+  {"name": "head", "poly": [[27, -4], [33, -7], [39, -5], [42, 1], [42, 9], [39, 17], [35, 22], [31, 19], [27, 12], [25, 3]], "color": "d", "surface": {"kind": "smooth", "size": 6, "seed": 0, "bevel": 7, "contrast": 150}, "planes": [{"line": [[35, -1], [34, 3], [36, 7], [34, 12], [35, 18]], "width": 1, "color": "n"}, {"line": [[34, 0], [33, 3], [35, 7], [33, 12]], "width": 1, "color": "o"}, {"line": [[36, 7], [39, 9]], "width": 1, "color": "b"}, {"line": [[33, 12], [30, 14]], "width": 1, "color": "b"}, {"line": [[37, -5], [37, -1], [40, 1]], "width": 1, "color": "b"}, {"dots": [[29, -2], [28, -1], [28, 0], [30, -3], [27, 2]], "color": "f"}, {"dots": [[36, -4], [29, 13], [38, 10]], "color": "f"}, {"line": [[28, 11], [31, 18], [34, 21]], "width": 1, "shift": -1}]}
+ ],
+ "width": 80,
+ "height": 93,
+ "offset": [8, 10],
+ "palette": {
+  "o": "#b9ccd8",
+  "n": "#5f7590"
+ },
+ "materials": {
+  "123456": ["#0f0e18", "#1f2033", "#363b54", "#57617c", "#8592a8", "#c3d0d8"],
+  "abcdef": ["#2c2830", "#57505a", "#857d80", "#b5ab9f", "#ddd3bd", "#f8f1dc"],
+  "pqrst": ["#1c1114", "#3d2624", "#68452f", "#966c40", "#c79c62"],
+  "uvwx": ["#3c1f66", "#7a3cc0", "#bd7bf5", "#f4dcff"]
+ },
+ "ink": "#0a0910",
+ "keyline": true,
+ "outline_style": "material",
+ "contact_shadow": true,
+ "animations": {
+  "idle": [{"duration": 220, "move": {"core": [0, 0], "rib": [0, 0], "body": [0, 0], "rune": [0, 0], "arm-near": [0, 0], "arm-far": [0, 0], "roots": [0, 0], "head": [0, 0], "shards": [0, 0]}}, {"duration": 220, "move": {"core": [0, 0], "rib": [0, 0], "body": [0, 0], "rune": [0, 0], "arm-near": [0, 0], "arm-far": [0, 0], "roots": [0, 0], "head": [0, 0], "shards": [0, -1]}}, {"duration": 220, "move": {"core": [0, 1], "rib": [0, 1], "body": [0, 1], "rune": [0, 1], "arm-near": [0, 1], "arm-far": [0, 1], "roots": [0, 1], "head": [0, 1], "shards": [0, -2]}}, {"duration": 220, "move": {"core": [0, 1], "rib": [0, 1], "body": [0, 1], "rune": [0, 1], "arm-near": [0, 1], "arm-far": [0, 1], "roots": [0, 1], "head": [0, 2], "shards": [0, -2]}}, {"duration": 220, "move": {"core": [0, 1], "rib": [0, 1], "body": [0, 1], "rune": [0, 1], "arm-near": [0, 1], "arm-far": [0, 1], "roots": [0, 1], "head": [0, 1], "shards": [0, -1]}}, {"duration": 220, "move": {"core": [0, 0], "rib": [0, 0], "body": [0, 0], "rune": [0, 0], "arm-near": [0, 0], "arm-far": [0, 0], "roots": [0, 0], "head": [0, 1], "shards": [0, 0]}}],
+  "walk": [{"duration": 150, "move": {"hip": [0, 1], "core": [0, 1], "rib": [0, 1], "body": [0, 1], "rune": [0, 1], "arm-near": [0, 1], "arm-far": [0, 1], "roots": [0, 1], "head": [0, 1], "leg-near": [0, 0], "leg-far": [0, 0], "shards": [0, 0]}, "lean": {"arm-near": 1, "arm-far": -1}}, {"duration": 150, "move": {"hip": [-1, 0], "core": [-1, 0], "rib": [-1, 0], "body": [-1, 0], "rune": [-1, 0], "arm-near": [-1, 0], "arm-far": [-1, -1], "roots": [-1, 0], "head": [-1, 0], "leg-near": [0, 0], "leg-far": [0, -3], "shards": [-1, -1]}, "lean": {"arm-near": 1, "arm-far": -1}}, {"duration": 150, "move": {"hip": [-1, 0], "core": [-1, 0], "rib": [-1, 0], "body": [-1, 0], "rune": [-1, 0], "arm-near": [-1, 0], "arm-far": [-1, -1], "roots": [-1, 0], "head": [-1, 0], "leg-near": [0, 0], "leg-far": [0, -4], "shards": [-1, -2]}}, {"duration": 150, "move": {"hip": [0, 0], "core": [0, 0], "rib": [0, 0], "body": [0, 0], "rune": [0, 0], "arm-near": [0, 0], "arm-far": [0, 0], "roots": [0, 0], "head": [0, 0], "leg-near": [0, 0], "leg-far": [0, -1], "shards": [0, -1]}, "lean": {"arm-near": -1, "arm-far": 1}}, {"duration": 150, "move": {"hip": [0, 1], "core": [0, 1], "rib": [0, 1], "body": [0, 1], "rune": [0, 1], "arm-near": [0, 1], "arm-far": [0, 1], "roots": [0, 1], "head": [0, 1], "leg-near": [0, 0], "leg-far": [0, 0], "shards": [0, 0]}, "lean": {"arm-near": -1, "arm-far": 1}}, {"duration": 150, "move": {"hip": [1, 0], "core": [1, 0], "rib": [1, 0], "body": [1, 0], "rune": [1, 0], "arm-near": [1, -1], "arm-far": [1, 0], "roots": [1, 0], "head": [1, 0], "leg-near": [0, -3], "leg-far": [0, 0], "shards": [1, -1]}, "lean": {"arm-near": -1, "arm-far": 1}}, {"duration": 150, "move": {"hip": [1, 0], "core": [1, 0], "rib": [1, 0], "body": [1, 0], "rune": [1, 0], "arm-near": [1, -1], "arm-far": [1, 0], "roots": [1, 0], "head": [1, 0], "leg-near": [0, -4], "leg-far": [0, 0], "shards": [1, -2]}}, {"duration": 150, "move": {"hip": [0, 0], "core": [0, 0], "rib": [0, 0], "body": [0, 0], "rune": [0, 0], "arm-near": [0, 0], "arm-far": [0, 0], "roots": [0, 0], "head": [0, 0], "leg-near": [0, -1], "leg-far": [0, 0], "shards": [0, -1]}, "lean": {"arm-near": 1, "arm-far": -1}}]
+ }
+}

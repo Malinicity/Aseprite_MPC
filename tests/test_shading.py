@@ -21,6 +21,7 @@ from aseprite_mcp.tools import (
     shading,
     sprite,
 )
+from built_once import built_once
 
 RAMP = ["#362121", "#522b2b", "#824141", "#b16c6c", "#d2b7b7"]
 
@@ -530,6 +531,7 @@ def _opaque_cells(name: str, size: int) -> dict[tuple[int, int], str]:
 
 
 @pytest.fixture()
+@built_once(lambda request, suffix: f"sh/{request.node.name}{suffix}.aseprite")
 def shaded_ball(request):
     """A disc shaded with the ramp MINUS its top step, which is reserved for the glint.
 

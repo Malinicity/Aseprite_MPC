@@ -7,24 +7,29 @@ layered scene on one closed palette. Output is a layered `.aseprite` to refine b
 
 from __future__ import annotations
 
+import functools
+import json
+from pathlib import Path
 from typing import Any
 
 import numpy as np
 
 from ..app import mcp
-from ..core import scenepix, vectorpix
+from ..core import partpix, scenepix, vectorpix
 from ..core.errors import ValidationFailed
 from ..core.paths import ensure_output_path
 from .vector_art import _STATUS, _write
 
 _MAX_TERRAINS = 8
-_MAX_PROPS = 24
+_MAX_PROPS = 64
 _MAX_DECOR = 16
 _MAX_MARKS = 12
 _TERRAIN_KEYS = {"includes", "base", "marks", "texture_size", "seed", "rim", "lip", "lip_dir",
                  "shadow", "shadow_width", "shadow_dir", "under", "under_width", "inset",
                  "rounding", "fringe", "fringe_seed"}
-_PROP_KEYS = {"svg", "width", "height", "foot", "map", "legend"}
+_PART_KEYS = {"parts", "materials", "palette", "offset", "keyline", "outline_style", "contact_shadow"}
+_PROP_KEYS = {"kit", "shade", "flat", "svg", "width", "height", "foot", "map", "legend"} | _PART_KEYS
+_MAX_LIGHTS = 32
 _DECOR_KEYS = {"prop", "on", "density", "seed"}
 _PANEL_KEYS = {"fill", "border", "light", "shade", "ink", "stud"}
 _SLOT_KEYS = {"columns", "rows", "size", "gap", "left", "top", "fill", "border", "shade"}
@@ -58,6 +63,18 @@ def _only_keys(spec: Any, allowed: set[str], what: str) -> dict:
     return spec
 
 
+def _motif(mark: dict, what: str) -> list[tuple[int, int, tuple[int, int, int]]]:
+    rows, legend = mark["map"], mark.get("legend")
+    if (not isinstance(rows, list) or not 0 < len(rows) <= 32
+            or not all(isinstance(r, str) and len(r) <= 32 for r in rows) or not isinstance(legend, dict)):
+        raise ValidationFailed(f"{what}: map is 1 to 32 strings of up to 32 characters, with a legend")
+    colours = {k: vectorpix.parse_hex(str(v)) for k, v in legend.items()}
+    unknown = sorted({c for r in rows for c in r if c not in ". " and c not in colours})
+    if unknown:
+        raise ValidationFailed(f"{what}: map uses characters with no legend entry: {unknown}")
+    return [(x, y, colours[c]) for y, r in enumerate(rows) for x, c in enumerate(r) if c not in ". "]
+
+
 def _terrain(spec: Any, tile: int, what: str) -> scenepix.Terrain:
     spec = _only_keys(spec, _TERRAIN_KEYS, what)
     if not isinstance(spec.get("includes", ""), str):
@@ -68,14 +85,17 @@ def _terrain(spec: Any, tile: int, what: str) -> scenepix.Terrain:
     marks_in = spec.get("marks", [])
     if not isinstance(marks_in, list) or len(marks_in) > _MAX_MARKS:
         raise ValidationFailed(f"{what}: marks must be a list of at most {_MAX_MARKS}")
-    marks = []
+    marks, motifs = [], []
     for m in marks_in:
-        m = _only_keys(m, {"color", "shape", "count"}, f"{what} mark")
+        m = _only_keys(m, {"color", "shape", "count", "map", "legend"}, f"{what} mark")
+        if "map" in m:
+            motifs.append((_motif(m, f"{what} mark"), int(_number(m, "count", 1, 0, 256))))
+            continue
         count = int(_number(m, "count", 1, 0, 256))
         marks.append((vectorpix.parse_hex(str(m.get("color", ""))), str(m.get("shape", "dot")),
                       count))
     texture = scenepix.scatter_texture(size, vectorpix.parse_hex(str(spec["base"])), marks,
-                                       int(_number(spec, "seed", 0, 0, 1_000_000)))
+                                       int(_number(spec, "seed", 0, 0, 1_000_000)), motifs)
     rim = tuple(vectorpix.parse_hex(str(c)) for c in spec.get("rim", []))
     if len(rim) > 3:
         raise ValidationFailed(f"{what}: rim takes at most 3 colours (outside in)")
@@ -146,7 +166,9 @@ def autotile_blob47(
 
     Terrain keys:
       base (colour, required) and marks [{color, shape, count}] describe the texture; shapes:
-      dot, dash, blade, tuft, stroke, pebble. texture_size (default tile_size), seed.
+      dot, dash, blade, tuft, stroke, pebble; or {map, legend, count}: a small drawing of up
+      to 32 x 32 (an embedded stone, leaf litter, a cracked slab), which is what makes a
+      ground look worked. texture_size (default tile_size), seed.
       rim: up to 3 colours, outside in. lip: light colour on the edge facing lip_dir
       (default [-1, -1], light from the top-left). shadow, shadow_width, shadow_dir ([0, 1] =
       falls down). inset: how far the edge sits inside the cell (keep it at least
@@ -185,9 +207,125 @@ def autotile_blob47(
     return result
 
 
-def _prop(spec: Any, key: str, pal: list[tuple[int, int, int]], ink: tuple[int, int, int]
-          ) -> scenepix.Prop:
+def _from_pixels(pixels: vectorpix.Pixels, w: int, h: int) -> np.ndarray:
+    image = np.zeros((h, w, 4), np.uint8)
+    for (x, y), c in pixels.items():
+        image[y, x] = (*c, 255)
+    return image
+
+
+def _foot(spec: dict, key: str, w: int, h: int) -> tuple[int, int]:
+    fx, fy = _pair(spec["foot"], "foot")
+    if not (0 <= fx < w and 0 <= fy < h):
+        raise ValidationFailed(f"prop {key!r}: foot {[fx, fy]} is outside its {w} x {h} sprite")
+    return fx, fy
+
+
+def _cast(spec: Any) -> scenepix.Cast:
+    spec = _only_keys(spec, {"color", "fall"}, "cast")
+    fall = spec.get("fall", [0.5, 0.2])
+    if (not isinstance(fall, list) or len(fall) != 2
+            or not all(isinstance(v, (int, float)) and not isinstance(v, bool) and -2 <= v <= 2
+                       for v in fall)):
+        raise ValidationFailed("cast fall must be two numbers from -2 to 2")
+    return scenepix.Cast(vectorpix.parse_hex(str(spec.get("color", "#8890b8"))), (fall[0], fall[1]))
+
+
+def _air(lighting: dict | None) -> dict[str, Any]:
+    """The haze and the drift of the ground, as keyword arguments of the composer."""
+    out: dict[str, Any] = {}
+    if lighting and "haze" in lighting:
+        spec = _only_keys(lighting["haze"], {"color", "near", "far", "strength"}, "haze")
+        near, far = int(_number(spec, "near", 160, -256, 4096)), int(_number(spec, "far", 40, -256, 4096))
+        if near <= far:
+            raise ValidationFailed("haze near must be a lower row of the picture (a larger y) than far")
+        out["haze"] = scenepix.Haze(vectorpix.parse_hex(str(spec.get("color", "#8fa6c8"))), near, far,
+                                    _number(spec, "strength", 0.4, 0, 1))
+    if lighting and "drift" in lighting:
+        spec = _only_keys(lighting["drift"], {"size", "strength", "seed"}, "drift")
+        out["drift"] = scenepix.Drift(int(_number(spec, "size", 72, 8, 512)),
+                                      _number(spec, "strength", 0.2, 0, 0.6),
+                                      int(_number(spec, "seed", 0, 0, 1_000_000)))
+    return out
+
+
+def _lighting(spec: Any) -> tuple[tuple[int, int, int], list[scenepix.Light]]:
+    spec = _only_keys(spec, {"ambient", "lights", "cast", "haze", "drift"}, "lighting")
+    lights = spec.get("lights", [])
+    if not isinstance(lights, list) or len(lights) > _MAX_LIGHTS:
+        raise ValidationFailed(f"lights must be a list of at most {_MAX_LIGHTS}")
+    pools = []
+    for light in lights:
+        light = _only_keys(light, {"x", "y", "radius", "color", "strength", "poly"}, "light")
+        poly = light.get("poly", [])
+        if not isinstance(poly, list) or (poly and not 3 <= len(poly) <= 32):
+            raise ValidationFailed("a light poly is a list of 3 to 32 [x, y] points")
+        pools.append(scenepix.Light(
+            int(_number(light, "x", 0, -256, 4096)), int(_number(light, "y", 0, -256, 4096)),
+            int(_number(light, "radius", 48, 4, 1024)),
+            vectorpix.parse_hex(str(light.get("color", "#ffffff"))),
+            _number(light, "strength", 1, 0, 4), tuple(_pair(p, "light poly point") for p in poly)))
+    return vectorpix.parse_hex(str(spec.get("ambient", "#ffffff"))), pools
+
+
+@functools.lru_cache(maxsize=1)
+def _kit() -> dict[str, dict]:
+    """The ready-made props, by name. Read only: `_from_kit` hands out copies."""
+    path = Path(scenepix.__file__).with_name("scene_kit.json")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _from_kit(spec: Any, key: str) -> Any:
+    """A prop named by `kit` becomes its full part list, recoloured by `materials`."""
+    if not isinstance(spec, dict) or "kit" not in spec:
+        return spec
+    spec = _only_keys(spec, {"kit", "materials", "shade", "flat"}, f"prop {key!r}")
+    made = _kit().get(str(spec["kit"]))
+    if made is None:
+        raise ValidationFailed(f"prop {key!r}: no kit prop {spec['kit']!r}; "
+                               f"there are {', '.join(sorted(_kit()))}")
+    recolour = spec.get("materials", {})
+    own = made.get("materials", {})
+    if not isinstance(recolour, dict) or set(recolour) - set(own):
+        raise ValidationFailed(f"prop {key!r}: materials of this kit prop are {sorted(own)}")
+    return {**made, **{k: spec[k] for k in ("shade", "flat") if k in spec},
+            **({"materials": {**own, **recolour}} if own else {})}
+
+
+def _shaded(colours: Any, factor: float) -> Any:
+    """Every tone of a ramp darkened, blue least: a prop in front of the light."""
+    if isinstance(colours, str):
+        r, g, b = vectorpix.parse_hex(colours)
+        return _hex((int(r * factor), int(g * factor), min(255, int(b * factor * 1.25))))
+    return [_shaded(c, factor) for c in colours] if isinstance(colours, list) else colours
+
+
+def _prop(spec: Any, key: str, pal: list[tuple[int, int, int]], ink: tuple[int, int, int],
+          notes: list[str] | None = None) -> scenepix.Prop:
     spec = _only_keys(spec, _PROP_KEYS, f"prop {key!r}")
+    if "parts" in spec:
+        if {"svg", "map", "legend"} & set(spec):
+            raise ValidationFailed(f"prop {key!r}: give one of 'svg', 'map' or 'parts'")
+        for need in ("width", "height", "foot"):
+            if need not in spec:
+                raise ValidationFailed(f"prop {key!r} needs {need!r}")
+        w, h = int(_number(spec, "width", 0, 4, 256)), int(_number(spec, "height", 0, 4, 256))
+        paint = spec.get("materials")
+        if "shade" in spec:
+            factor = _number(spec, "shade", 1, 0.1, 1)
+            if not isinstance(paint, dict):
+                raise ValidationFailed(f"prop {key!r}: shade needs materials")
+            paint = {k: _shaded(v, factor) for k, v in paint.items()}
+        built = partpix.compose(
+            spec["parts"], w, h, spec.get("palette", {}), ink="#{:02x}{:02x}{:02x}".format(*ink),
+            offset=_pair(spec.get("offset", [0, 0]), "offset"), keyline=spec.get("keyline", False),
+            materials=paint, outline_style=spec.get("outline_style", "material"),
+            contact_shadow=spec.get("contact_shadow", True))
+        if notes is not None and built.stats["flat_parts"]:
+            notes.append(f"prop {key!r}: {partpix.flat_note(built.stats['flat_parts'])}")
+        return scenepix.Prop(_from_pixels(built.flatten(), w, h), _foot(spec, key, w, h))
+    if _PART_KEYS & set(spec):
+        raise ValidationFailed(f"prop {key!r}: {sorted(_PART_KEYS & set(spec))} need 'parts'")
     if "map" in spec:
         if "svg" in spec:
             raise ValidationFailed(f"prop {key!r}: give either 'svg' or 'map', not both")
@@ -202,20 +340,16 @@ def _prop(spec: Any, key: str, pal: list[tuple[int, int, int]], ink: tuple[int, 
         pixels = scenepix.prop_from_map(
             rows, {k: vectorpix.parse_hex(str(v)) for k, v in legend.items()},
             _pair(spec["foot"], "foot"))
-        return scenepix.Prop(scenepix.snap_to_palette(pixels.pixels, pal), pixels.foot)
+        art = scenepix.snap_to_palette(pixels.pixels, pal) if pal else pixels.pixels
+        return scenepix.Prop(art, pixels.foot)
     for need in ("svg", "width", "height", "foot"):
         if need not in spec:
             raise ValidationFailed(f"prop {key!r} needs {need!r}")
     w, h = int(_number(spec, "width", 0, 4, 128)), int(_number(spec, "height", 0, 4, 128))
-    fx, fy = _pair(spec["foot"], "foot")
-    if not (0 <= fx < w and 0 <= fy < h):
-        raise ValidationFailed(f"prop {key!r}: foot {[fx, fy]} is outside its {w} x {h} sprite")
+    foot = _foot(spec, key, w, h)
     art = vectorpix.pixelize_svg(str(spec["svg"]), w, h, palette=pal, outline="outer", ink=ink,
                                  outline_strength=0.75, detail=0.3, colors=len(pal))
-    pixels = np.zeros((h, w, 4), np.uint8)
-    for (x, y), c in art.flatten().items():
-        pixels[y, x] = (*c, 255)
-    return scenepix.Prop(scenepix.snap_to_palette(pixels, pal), (fx, fy))
+    return scenepix.Prop(scenepix.snap_to_palette(_from_pixels(art.flatten(), w, h), pal), foot)
 
 
 _MAX_OVERLAYS = 64
@@ -290,6 +424,7 @@ def compose_scene(
     order: str = "",
     tile_size: int = 16,
     prop_shadow: str | None = None,
+    lighting: dict[str, Any] | None = None,
     ink: str = "#1d1530",
     overwrite: bool = False,
 ) -> dict[str, Any]:
@@ -307,10 +442,29 @@ def compose_scene(
 
     Terrain objects use the keys of `autotile_blob47`. A prop is either
     {svg, width, height, foot}: an SVG drawn for that size (see `svg_to_pixel_art` for how to
-    draw), reduced here with the scene palette; or {map, legend, foot}: a pixel map, one
+    draw), reduced here with the scene palette; or {parts, materials, width, height, foot},
+    the best-looking route for trees, rocks, ruins and figures: the parts of
+    `compose_sprite_parts`, with its palette, offset, keyline, outline_style (here "material"
+    by default) and contact_shadow (here true); or {map, legend, foot}: a pixel map, one
     character per pixel ('.' transparent, every other character a key of `legend` giving
     "#RRGGBB"), the hand-placed route for small props and characters. `foot` is the [x, y]
     pixel of the sprite that sits on the middle of the bottom edge of its cell.
+
+    A prop may come from the kit: {"kit": name, "materials": {keys: colour or list}, "shade":
+    0.1 to 1}. `materials` recolours it (keep its keys) and `shade` darkens it for the
+    foreground. The kit holds finished props: pine-small, pine-slim, pine-tall, pine-broad,
+    ancient-tree, bough-a/b, bush-small/large/wide, fern, grass-short/full/light/flowers/dry,
+    glow-mushrooms, log, fallen-branches, earth-bank(-left/-right), pond, well, well-paving,
+    rune-stone-low/tall, rock-grey, rock-sand(-large), outcrop(-b), pebbles-a/b, crystals-a/b,
+    city-wall-tower, city-wall-gate, pilaster, column-a/b, obsidian-altar, altar-paving,
+    stall-red/teal, pots, rug-red/teal, palm-left/right, lantern. The boughs hang from the
+    top edge of the picture (place them at y 30 to 44); an earth-bank goes behind everything,
+    at the foot of the far trees. Two whole scenes made with it
+    are in master_skill_get_guidance("templates/scene-forest-night.json") and
+    ("templates/scene-desert-altar.json"): start from the nearer one.
+
+    A prop with `flat: true` lies on the ground (a pit, a paved floor, a fallen root): it is
+    painted into the ground layer, under every other prop, and casts no shadow.
 
     `placements` puts a prop at an exact pixel, whatever the terrain under it: {prop, x, y}
     where (x, y) is where the sprite's `foot` lands on the canvas; a prop is then listed in
@@ -323,12 +477,14 @@ def compose_scene(
     Args:
         output: Destination .aseprite (no-clobber unless overwrite).
         rows: The map; every row the same length. Up to 9216 cells and 1,048,576 pixels.
-        palette: The closed palette, "#RRGGBB" strings (up to 64).
+        palette: The closed palette, "#RRGGBB" strings (up to 64). An empty list lets the tool
+            choose up to 64 from the finished picture, which is the right way with `lighting`
+            (a palette made for daylight turns lit grass brown); not with svg props.
         base: Terrain object for the ground that fills the whole map.
         terrains: {character: terrain object}, up to 8.
-        props: {character: prop object}, up to 24.
+        props: {character: prop object}, up to 64.
         decor: List of decor objects, up to 16.
-        placements: List of {prop, x, y} objects, up to 200.
+        placements: List of {prop, x, y} objects, up to 1000.
         overlays: UI drawn on a third layer `ui`, in order, up to 64: {type: "panel", x, y,
             width, height, colors: {fill, border, light, shade, ink[, stud]}, radius, studs};
             {type: "slots", x, y, columns, rows, size, gap, fill, shade[, border]} (flat tiles
@@ -338,6 +494,18 @@ def compose_scene(
         order: Terrain characters from bottom to top; default is the order of `terrains`.
         tile_size: Cell edge in pixels, 4 to 64 (default 16).
         prop_shadow: Colour of a small flat shadow under every prop, or null for none.
+        lighting: {ambient: colour, lights: [{x, y, radius, color, strength}]} baked into
+            ground and props: everything is multiplied by `ambient` (a cold dark tone for
+            night or deep forest) and each light adds a stepped oval pool. Pass an
+            empty `palette` with it. `cast`: {color, fall: [x, y]} lays the silhouette of every
+            standing prop on the ground as a shadow that multiplies it by `color`; `fall` is
+            how far one pixel of height reaches (default [0.5, 0.2], light from the upper
+            left). A light with `poly`: [[x, y], ...] is an evenly lit shaft instead of a pool.
+            `haze`: {color, near, far, strength} fades the ground and each standing prop into
+            the air from row `near` (none) up to row `far`, which is what gives depth.
+            `drift`: {size, strength, seed} lays broad lighter and darker areas over the
+            ground, so a repeated texture does not read as one flat sheet. Leave `lighting`
+            out when the game engine does it.
         ink: Keyline colour for the props.
         overwrite: Replace `output` if it exists.
     """
@@ -357,11 +525,24 @@ def compose_scene(
     if not isinstance(rows, list) or not all(isinstance(r, str) for r in rows):
         raise ValidationFailed("rows must be a list of strings")
     dst = ensure_output_path(output, overwrite=overwrite)
-    pal = _palette(palette)
+    free = not palette   # no palette given: choose one from the finished picture
+    if free and any("svg" in v for v in props.values() if isinstance(v, dict)):
+        raise ValidationFailed("props drawn as svg are reduced to the scene palette: give one")
+    pal = [] if free else _palette(palette)
     ink_rgb = vectorpix.parse_hex(ink)
     base_t = _terrain(base, size, "base")
     terr = {k: _terrain(v, size, f"terrain {k!r}") for k, v in terrains.items()}
-    sprites = {k: _prop(v, k, pal, ink_rgb) for k, v in props.items()}
+    sprites = {}
+    notes: list[str] = []
+    for k, v in props.items():
+        own = None if isinstance(v, dict) and "kit" in v else notes       # kit props are finished
+        v = _from_kit(v, k)
+        made = _prop(v, k, pal, ink_rgb, own)
+        if not isinstance(v.get("flat", False), bool):
+            raise ValidationFailed(f"prop {k!r}: flat must be true or false")
+        sprites[k] = scenepix.Prop(made.pixels, made.foot, v.get("flat", False))
+    mood = _lighting(lighting) if lighting is not None else None
+    cast = _cast(lighting["cast"]) if lighting and "cast" in lighting else None
     decors = []
     for d in decor:
         d = _only_keys(d, _DECOR_KEYS, "decor")
@@ -369,8 +550,8 @@ def compose_scene(
                                      _number(d, "density", 0.1, 0, 1),
                                      int(_number(d, "seed", 0, 0, 1_000_000))))
     shadow = vectorpix.parse_hex(prop_shadow) if prop_shadow else None
-    if len(placements or []) > 200:
-        raise ValidationFailed("at most 200 placements")
+    if len(placements or []) > 1000:
+        raise ValidationFailed("at most 1000 placements")
     pins = []
     for pl in placements or []:
         pl = _only_keys(pl, {"prop", "x", "y"}, "placement")
@@ -379,7 +560,16 @@ def compose_scene(
     includes = {k: str(v.get("includes", "")) for k, v in terrains.items()
                 if v.get("includes")}
     ground, standing = scenepix.compose_scene(rows, size, base_t, terr, sprites, order,
-                                              shadow, decors, pins, includes)
+                                              shadow, decors, pins, includes, cast, **_air(lighting))
+    if mood:
+        ground, standing = (scenepix.relight(im, *mood) for im in (ground, standing))
+    if free:
+        # the ground covers most of the picture: without a share of their own, the figures
+        # would lose their colours to it
+        share = vectorpix.MAX_COLORS * 2 // 5
+        floor = scenepix.choose_palette([ground], share)
+        pal = (floor + scenepix.choose_palette([standing], vectorpix.MAX_COLORS - len(floor))
+               if standing[..., 3].any() else floor)
     ground = scenepix.snap_to_palette(ground, pal)
     standing = scenepix.snap_to_palette(standing, pal)
     layers = {"ground": ground, "props": standing}
@@ -394,6 +584,10 @@ def compose_scene(
                {"cells": [len(rows[0]), len(rows)], "tile_size": size,
                 "terrains": sorted(terrains), "props": sorted(props), "decor": len(decors)})
     result = _write(art, dst)
+    missing = [k for k in ("haze", "drift", "cast") if k not in (lighting or {})]
+    if len(rows) * len(rows[0]) * size * size >= 240 * 135 and missing:
+        notes.append(f"a scene this large looks flat without lighting.{', lighting.'.join(missing)}")
+    result["warnings"] = [*result.get("warnings", []), *notes]
     result["palette_closed"] = set(result["palette"]) <= {_hex(c) for c in pal}
     return result
 

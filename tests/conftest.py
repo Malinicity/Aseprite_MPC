@@ -35,6 +35,7 @@ import tempfile
 
 import pytest
 
+import built_once
 from aseprite_mcp.core import config as ase_config
 
 TESTS_DIR = pathlib.Path(__file__).resolve().parent
@@ -52,7 +53,7 @@ PURE_PYTHON_TESTS = (
     "test_frameops", "test_spritediff", "test_indexed", "test_lighting",
     "test_inbetween", "test_style", "test_metadata", "test_quantization",
     "test_test_tiers", "test_release_gate", "test_verify_showcase", "test_vectorpix", "test_scenepix",
-    "test_partpix", "test_charkit",
+    "test_partpix", "test_charkit", "test_bad_entries",
 )
 
 # Test files in which every test drives a real Aseprite. They run only under
@@ -156,6 +157,17 @@ def pytest_addoption(parser):
     )
 
 
+def pytest_xdist_auto_num_workers(config):
+    """Workers for `-n auto`: none for a few named pure tests, where starting them costs more
+    than it saves, and otherwise one per two logical cores, up to 16. `-n 0` turns it off."""
+    whole = not config.args or any(pathlib.Path(a.split("::")[0]).is_dir() for a in config.args)
+    if not whole and not config.getoption("--run-aseprite"):
+        return 0
+    if any("::" in a for a in config.args):
+        return 0
+    return max(2, min(16, (os.cpu_count() or 2) // 2))
+
+
 def pytest_configure(config):
     config.stash[_saved_aseprite_path] = (
         "ASEPRITE_PATH" in os.environ, os.environ.get("ASEPRITE_PATH", ""))
@@ -191,6 +203,8 @@ def pytest_unconfigure(config):
 @pytest.fixture(scope="session", autouse=True)
 def _workspace(tmp_path_factory):
     ws = tmp_path_factory.mktemp("aseprite_ws")
+    base = tmp_path_factory.getbasetemp()      # a parallel worker's is a folder inside the run's
+    built_once.keep_in((base.parent if "PYTEST_XDIST_WORKER" in os.environ else base) / "built_once")
     os.environ["ASEPRITE_MCP_WORKSPACE"] = str(ws)
     # Integration tests write exports to pytest tmp_path (outside the workspace).
     os.environ["ASEPRITE_MCP_ALLOW_ABSOLUTE"] = "1"

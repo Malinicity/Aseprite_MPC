@@ -42,11 +42,18 @@ Issues = "https://github.com/MalloyTheDev/aseprite-mcp/issues"
 aseprite-mcp = "aseprite_mcp.server:main"
 
 [dependency-groups]
-dev = ["pytest>=9.2.0", "hypothesis>=6", "ruff>=0.17.6"]
+dev = [
+    "pytest>=9.2.0",
+    "hypothesis>=6",
+    "ruff>=0.17.6",
+    "pytest-xdist>=3.6",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-q"
+# One worker per core pair: the editor tier spends its time starting Aseprite (0.13 s a launch,
+# thousands of them), and each worker has its own workspace. tests/conftest.py picks the number.
+addopts = "-q -n auto --dist worksteal"
 markers = [
     # Declared so an unknown-marker warning cannot hide a typo: `@pytest.mark.puer`
     # would silently stop exempting the test and nobody would notice it had gone back

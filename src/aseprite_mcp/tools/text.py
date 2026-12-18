@@ -125,7 +125,10 @@ def draw_text(
     if font_size > MAX_FONT_SIZE:
         raise ValidationFailed(f"font_size is {font_size}; maximum is {MAX_FONT_SIZE}.")
     if font_path:
-        font = ImageFont.truetype(str(resolve_path(font_path)), font_size)
+        try:
+            font = ImageFont.truetype(str(resolve_path(font_path)), font_size)
+        except OSError as exc:
+            raise ValidationFailed(f"font_path is not a font that can be opened: {font_path!r}") from exc
     else:
         font = ImageFont.load_default()
 

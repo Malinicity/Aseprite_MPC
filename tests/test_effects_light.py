@@ -26,6 +26,7 @@ from aseprite_mcp.tools import (
     layers,
     sprite,
 )
+from built_once import built_once
 
 # A warm body ramp and a cool ground ramp, so a test can tell which of the two a pixel
 # came from rather than only that it came from "the ramp".
@@ -36,6 +37,7 @@ SIZE = 40
 BALL_CX, BALL_CY, BALL_R = 18, 18, 7
 
 
+@built_once(lambda request, suffix: f"fx/{request.node.name}{suffix}.aseprite")
 def _scene(request, suffix: str = "", floor_top: int = 28) -> str:
     """A ball on a floor, each on its own layer: the case a cast shadow is drawn for."""
     name = f"fx/{request.node.name}{suffix}.aseprite"
@@ -52,6 +54,7 @@ def _scene(request, suffix: str = "", floor_top: int = 28) -> str:
     return name
 
 
+@built_once(lambda request, suffix: f"fx/{request.node.name}{suffix}.aseprite")
 def _bare_ball(request, suffix: str = "") -> str:
     """A ball with no floor at all, for the cases that must not need one."""
     name = f"fx/{request.node.name}{suffix}.aseprite"
@@ -731,6 +734,7 @@ ART = "#6b4a2f"
 BLOCK = 16 * 16
 
 
+@built_once(lambda request, suffix: f"fx/{request.node.name}{suffix}.aseprite")
 def _dirty_block(request, suffix: str = "", dirt: list[dict] | None = None) -> str:
     """A block of art with dirt floating outside it on empty canvas.
 

@@ -806,7 +806,11 @@ def pixelize_png(png: bytes, width: int, height: int, *, supersample: int = 8,
     if remove_background:
         # Before fitting: the transparent bands fitting adds around a picture of another
         # aspect would otherwise read as "already has a transparent background".
-        cleared = remove_flat_background(np.asarray(src).copy())
+        before = np.asarray(src)
+        cleared = remove_flat_background(before.copy())
+        if (before[..., 3] > 127).any() and not (cleared[..., 3] > 127).any():
+            raise ValidationFailed("remove_background cleared the whole picture: it is one flat colour. "
+                                   "Pass remove_background=False to keep it")
         src = Image.fromarray(cleared, "RGBA")
     hi = _png_to_rgba_fit(src, cw * supersample, ch * supersample)
     return _finish_png(hi, width, height, m, supersample, options, src.size)

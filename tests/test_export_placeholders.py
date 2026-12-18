@@ -34,6 +34,7 @@ from aseprite_mcp.core.errors import (
 )
 from aseprite_mcp.core.exportplan import Layer, Sprite, plan, unsafe_name
 from aseprite_mcp.core.paths import ensure_output_path
+from built_once import built_once
 
 
 @pytest.fixture
@@ -451,14 +452,22 @@ def test_a_single_output_may_not_hold_a_brace(ws, path):
 
 
 # ---------------------------------------------------------------- real Aseprite
+@built_once()
+def _two_frames(name: str) -> str:
+    from aseprite_mcp.tools import frames, sprite
+
+    sprite.create_sprite(name, 4, 4)
+    frames.add_frame(name)
+    return name
+
+
 @pytest.fixture
 def hostile(ws):
     """A two-frame sprite with hostile names: a layer and a tag that would write outside
     the workspace and into the studio's folder."""
-    from aseprite_mcp.tools import frames, layers, sprite, tags
+    from aseprite_mcp.tools import layers, tags
 
-    sprite.create_sprite("t.aseprite", 4, 4)
-    frames.add_frame("t.aseprite")
+    _two_frames("t.aseprite")
     return ws, layers, tags
 
 
