@@ -45,7 +45,7 @@ aseprite-mcp = "aseprite_mcp.server:main"
 dev = [
     "pytest>=9.2.0",
     "hypothesis>=6",
-    "ruff>=0.17.6",
+    "ruff>=0.17.8",
     "pytest-xdist>=3.6",
 ]
 
